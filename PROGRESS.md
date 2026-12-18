@@ -6,7 +6,7 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 |---|---|---|
 | Setup (repo, spec, docs) | main | done |
 | 0 Users and login | stage-0-users | done |
-| 1 Customers | stage-1-customers | not started |
+| 1 Customers | stage-1-customers | done |
 | 2 Flows | stage-2-flows | not started |
 | 3 Events | stage-3-events | not started |
 | 5 Notifications | stage-5-notifications | not started |
@@ -20,3 +20,8 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 - Login session = a signed cookie with the user id (the spec has no session table).
 - Dev login for localhost (`DEV_LOGIN=true`), approved by roee on 2026-12-18.
 - Infrastructure table outside the ERD: `schema_migrations` (which migration files already ran).
+
+### Stage 1: customers
+- Table `crm_customer`. Functions: create customer, update customer (duplicate id_number = error), search customers (filters, field + value, all must match).
+- Phones are stored digits-only international and shown local (Q14).
+- Screens: customer list with filters, create, customer page with update.

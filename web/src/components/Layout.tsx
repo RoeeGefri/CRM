@@ -3,7 +3,10 @@ import { useAuth } from '../auth';
 import { ROLE_LABEL } from '../types';
 
 // Menu items are added stage by stage.
-export const NAV: { to: string; label: string; admin?: boolean }[] = [{ to: '/users', label: 'משתמשים', admin: true }];
+export const NAV: { to: string; label: string; admin?: boolean }[] = [
+  { to: '/customers', label: 'לקוחות' },
+  { to: '/users', label: 'משתמשים', admin: true },
+];
 
 export default function Layout() {
   const { user, logout, isAdmin } = useAuth();

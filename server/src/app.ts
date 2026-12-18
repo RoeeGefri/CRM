@@ -7,6 +7,7 @@ import { AppError } from './errors.js';
 import { requireUser } from './auth/session.js';
 import { authRouter } from './routes/auth.js';
 import { usersRouter } from './routes/users.js';
+import { customersRouter } from './routes/customers.js';
 
 export function createApp() {
   const app = express();
@@ -17,6 +18,7 @@ export function createApp() {
   // Everything below needs a logged-in, active user.
   app.use('/api', requireUser);
   app.use('/api/users', usersRouter);
+  app.use('/api/customers', customersRouter);
 
   app.use('/api', (_req, _res, next) => next(new AppError(404, 'not_found', 'לא נמצא')));
 

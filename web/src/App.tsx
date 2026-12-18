@@ -3,7 +3,8 @@ import { useAuth } from './auth';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import Users from './pages/Users';
-import Home from './pages/Home';
+import Customers from './pages/Customers';
+import CustomerPage from './pages/CustomerPage';
 
 export default function App() {
   const { user, isAdmin } = useAuth();
@@ -13,7 +14,9 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         {isAdmin && <Route path="/users" element={<Users />} />}
-        <Route path="/" element={<Home />} />
+        <Route path="/customers" element={<Customers />} />
+        <Route path="/customers/:id" element={<CustomerPage />} />
+        <Route path="/" element={<Navigate to="/customers" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

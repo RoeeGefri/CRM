@@ -9,3 +9,37 @@ export interface User {
 }
 
 export const ROLE_LABEL: Record<number, string> = { 1: 'מנהל', 2: 'משתמש' };
+
+export interface Customer {
+  id: number;
+  first_name: string;
+  last_name: string;
+  birth_date: string | null;
+  id_number: string | null;
+  phone: string | null;
+  email: string | null;
+  gender: number | null;
+  city: string | null;
+  street: string | null;
+  zip_code: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export const GENDER_LABEL: Record<number, string> = { 1: 'זכר', 2: 'נקבה' };
+
+export type FieldKind = 'text' | 'date' | 'phone' | 'email' | 'gender' | 'notes';
+export const CUSTOMER_FIELDS: { key: keyof Customer; label: string; kind: FieldKind; required?: boolean }[] = [
+  { key: 'first_name', label: 'שם', kind: 'text', required: true },
+  { key: 'last_name', label: 'שם משפחה', kind: 'text', required: true },
+  { key: 'birth_date', label: 'תאריך לידה', kind: 'date' },
+  { key: 'id_number', label: 'ת״ז', kind: 'text' },
+  { key: 'phone', label: 'טלפון', kind: 'phone' },
+  { key: 'email', label: 'מייל', kind: 'email' },
+  { key: 'gender', label: 'מגדר', kind: 'gender' },
+  { key: 'city', label: 'עיר', kind: 'text' },
+  { key: 'street', label: 'רחוב', kind: 'text' },
+  { key: 'zip_code', label: 'מיקוד', kind: 'text' },
+  { key: 'notes', label: 'הערות', kind: 'notes' },
+];
