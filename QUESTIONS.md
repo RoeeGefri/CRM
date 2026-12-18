@@ -43,6 +43,7 @@ Questions that came up while building. Nothing here was decided in code: where a
 - **W3. Media messages.** Images/files are stored as a reference (`meta-media:<id>`), not downloaded. Do you want media downloaded and shown?
 - **W4. Manual send screen.** Supports free text (inside the 24h window) and approved templates. Sending media by hand is not built.
 - **W5. Secrets.** `META_APP_SECRET` (checks the webhook signature) and `ENCRYPTION_KEY` (encrypts the access token) go in `.env`. Without META_APP_SECRET, outside production, the webhook is accepted unsigned.
+- **W7. Message retention.** Meta's API can't return past messages, so `crm_message` is the CRM's only copy (needed for the inbox, the 24h window and wait-for-reply). Should old messages be deleted automatically after a period (e.g. 12 months)? Not in the spec yet.
 - **W6. Webhook on localhost.** Meta needs a public https address. For testing on localhost use a tunnel such as ngrok and enter `https://<tunnel>/api/whatsapp/webhook` in Meta.
 
 ## Event board (added 2026-12-18 at roee's request)
