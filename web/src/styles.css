@@ -34,6 +34,8 @@ button.secondary { background: #fff; color: var(--text); border: 1px solid var(-
 button.danger { background: var(--danger); }
 button.ghost { background: transparent; color: var(--muted); padding: 4px 8px; }
 button.link { background: none; color: var(--brand); padding: 0; }
+a.btn { display: inline-block; border-radius: 6px; padding: 7px 14px; text-decoration: none; }
+a.btn.secondary { background: #fff; color: var(--text); border: 1px solid var(--line); }
 input, select, textarea {
   font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; background: #fff; width: 100%;
 }
@@ -151,3 +153,26 @@ code { background: #f0f2f5; padding: 1px 5px; border-radius: 4px; }
 
 /* React Flow 13 follows the OS dark mode (color-scheme: light dark). The app is light only. */
 :root .react-flow { color-scheme: light; }
+
+/* לוח אירועים (kanban by state) */
+.board { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 12px; align-items: flex-start; min-height: 60vh; }
+.board-col { flex: 0 0 270px; background: #eceff3; border-radius: 12px; display: flex; flex-direction: column; max-height: calc(100vh - 190px); border: 2px solid transparent; transition: background .15s, border-color .15s, opacity .15s; }
+.board-col.can-drop { border-color: #b9c8f7; border-style: dashed; }
+.board-col.no-drop { opacity: .45; }
+.board-col.over { background: var(--brand-soft); border-color: var(--brand); border-style: solid; }
+.board-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px 8px; border-top: 4px solid #9aa6b8; border-radius: 12px 12px 0 0; }
+.board-head.start { border-top-color: var(--ok); }
+.board-head.end { border-top-color: #6b7280; }
+.board-title { font-weight: 700; }
+.board-count { background: #fff; color: var(--muted); border-radius: 99px; padding: 1px 9px; font-size: 12px; font-weight: 600; }
+.board-cards { padding: 4px 10px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.board-card { background: #fff; border-radius: 9px; padding: 10px 12px; box-shadow: 0 1px 2px rgba(16,24,40,.08); border: 1px solid #e3e6eb; cursor: grab; transition: box-shadow .15s, transform .15s; }
+.board-card:hover { box-shadow: 0 4px 12px rgba(16,24,40,.12); transform: translateY(-1px); }
+.board-card.dragging { opacity: .4; }
+.board-card.busy { opacity: .6; cursor: progress; }
+.board-card-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 600; margin-bottom: 6px; }
+.board-card-title a { color: var(--text); text-decoration: none; }
+.board-card-title a:hover { color: var(--brand); text-decoration: underline; }
+.board-card-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #4b5563; }
+.board-empty { text-align: center; color: var(--muted); font-size: 12px; padding: 18px 0; border: 1px dashed #cfd5dd; border-radius: 9px; }
+.board-page .actions select { width: auto; min-width: 170px; }

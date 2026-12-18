@@ -44,3 +44,9 @@ Questions that came up while building. Nothing here was decided in code: where a
 - **W4. Manual send screen.** Supports free text (inside the 24h window) and approved templates. Sending media by hand is not built.
 - **W5. Secrets.** `META_APP_SECRET` (checks the webhook signature) and `ENCRYPTION_KEY` (encrypts the access token) go in `.env`. Without META_APP_SECRET, outside production, the webhook is accepted unsigned.
 - **W6. Webhook on localhost.** Meta needs a public https address. For testing on localhost use a tunnel such as ngrok and enter `https://<tunnel>/api/whatsapp/webhook` in Meta.
+
+## Event board (added 2026-12-18 at roee's request)
+
+- **B1. לוח אירועים screen.** A kanban per flow: a column per state, a card per event, drag to move. It uses only existing spec functions (חיפוש אירועים by flow, מעבר מצב), so no new entity or function. Should it be written into the spec's processes tab as a screen?
+- **B2. Dragging back.** A card can be dropped only on a state that has a transition from its current state. Going back without a transition stays the job of "undo last step" on the event page. OK?
+- **B3. End states on the board.** Events in end states are shown in their columns like any other. Hide closed events (or only show recent ones) once there are many?

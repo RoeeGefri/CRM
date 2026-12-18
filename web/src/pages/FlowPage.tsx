@@ -65,6 +65,9 @@ export default function FlowPage() {
         <button className="secondary" onClick={() => setFlowDraft({ name: flow.name, description: flow.description ?? '' })}>
           עריכה
         </button>
+        <Link className="btn secondary" to={`/board/${id}`}>
+          לוח אירועים
+        </Link>
         <button className="secondary" onClick={check}>
           בדיקת תקינות
         </button>
