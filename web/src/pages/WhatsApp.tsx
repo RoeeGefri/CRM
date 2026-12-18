@@ -24,6 +24,8 @@ interface Msg {
   status: number;
   error: string | null;
   created_at: string;
+  sent_by_user_id: number | null;
+  run_step_id: number | null;
 }
 interface Template {
   id: number;
@@ -182,6 +184,7 @@ function Conversation({
               {m.body}
             </div>
             <div className="meta">
+              {m.direction === 2 && !m.sent_by_user_id && !m.run_step_id && <span className="from-phone">📱 מהטלפון · </span>}
               {fmtDateTime(m.created_at)} {m.direction === 2 && STATUS_ICON[m.status]}
               {m.error && <span title={m.error}> · {m.error}</span>}
             </div>

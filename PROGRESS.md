@@ -54,3 +54,6 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 - Automations: trigger 6 (message received, optional "new contacts only"), action 5 (send WhatsApp, waits for delivery), action 13 (wait for reply with timeout), condition sources 6-8 (reply text / button / replied).
 - Screens: וואטסאפ inbox + conversation, settings + templates (admin), editor support for the new trigger/actions/sources.
 - Open questions: W1-W6 in QUESTIONS.md.
+
+### WhatsApp: messages sent from the phone (2026-12-18)
+- Coexistence echoes (`smb_message_echoes`) are saved as outgoing messages and shown as "📱 מהטלפון" in the conversation. Spec: new function in process 6, Q15 (history import) open.

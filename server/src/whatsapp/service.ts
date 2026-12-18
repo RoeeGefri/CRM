@@ -254,6 +254,13 @@ export async function processWebhook(body: any): Promise<void> {
           console.error('whatsapp inbound', e);
         }
       }
+      for (const m of v.message_echoes ?? []) {
+        try {
+          await receiveEcho(m);
+        } catch (e) {
+          console.error('whatsapp echo', e);
+        }
+      }
       for (const s of v.statuses ?? []) {
         try {
           await updateStatus(s.id, s.status, s.errors?.[0]?.message ?? s.errors?.[0]?.title ?? null);
@@ -265,12 +272,8 @@ export async function processWebhook(body: any): Promise<void> {
   }
 }
 
-// קליטת הודעה נכנסת
-export async function receiveMessage(m: any): Promise<Message | null> {
-  if (!m?.id || !m?.from) return null;
-  if (await one('SELECT 1 FROM crm_message WHERE external_id = $1', [m.id])) return null; // duplicate delivery from Meta
-  const phone = normalizePhone(`+${m.from}`);
-  const { id: customerId } = await customerByPhone(phone);
+// What a WhatsApp message carries (shared by inbound messages and echoes from the phone).
+function messageContent(m: any): { kind: number; body: string | null; mediaUrl: string | null; button: string | null } {
   let kind: number = KIND.TEXT;
   let body: string | null = null;
   let mediaUrl: string | null = null;
@@ -309,6 +312,16 @@ export async function receiveMessage(m: any): Promise<Message | null> {
     default:
       body = `[${m.type}]`;
   }
+  return { kind, body, mediaUrl, button };
+}
+
+// קליטת הודעה נכנסת
+export async function receiveMessage(m: any): Promise<Message | null> {
+  if (!m?.id || !m?.from) return null;
+  if (await one('SELECT 1 FROM crm_message WHERE external_id = $1', [m.id])) return null; // duplicate delivery from Meta
+  const phone = normalizePhone(`+${m.from}`);
+  const { id: customerId } = await customerByPhone(phone);
+  const { kind, body, mediaUrl, button } = messageContent(m);
   const replyTo = m.context?.id
     ? (await one<{ id: number }>('SELECT id FROM crm_message WHERE external_id = $1', [m.context.id]))?.id ?? null
     : null;
@@ -323,6 +336,25 @@ export async function receiveMessage(m: any): Promise<Message | null> {
   for (const l of inboundListeners) await l(msg);
   await emit({ type: 'message.received', messageId: msg.id, customerId, isNewContact: customerId === null });
   return msg;
+}
+
+// קליטת הודעה שנשלחה מהטלפון (Coexistence: smb_message_echoes). Saved as an outgoing message with
+// no sender and no run step, which is what marks it as sent from the phone. It starts no automation
+// and does not open the 24h window (the window counts only messages from the customer).
+export async function receiveEcho(m: any): Promise<Message | null> {
+  if (!m?.id || !m?.to) return null;
+  if (await one('SELECT 1 FROM crm_message WHERE external_id = $1', [m.id])) return null; // duplicate delivery from Meta
+  const phone = normalizePhone(`+${m.to}`);
+  const { id: customerId } = await customerByPhone(phone);
+  const { kind, body, mediaUrl } = messageContent(m);
+  const ts = m.timestamp ? new Date(Number(m.timestamp) * 1000) : new Date();
+  const msg = await one<Message>(
+    `INSERT INTO crm_message (customer_id, direction, phone, kind, body, media_url, external_id, status, created_at, status_at)
+     VALUES ($1, 2, $2, $3, $4, $5, $6, 2, $7, $7)
+     ON CONFLICT (external_id) DO NOTHING RETURNING *`,
+    [customerId, phone, kind, body, mediaUrl, m.id, ts],
+  );
+  return msg ?? null;
 }
 
 const RANK: Record<number, number> = { 1: 1, 2: 2, 3: 3, 4: 4 };

@@ -279,4 +279,37 @@ describe('stage 6: WhatsApp', () => {
     await runAll();
     expect((await pool.query('SELECT text FROM crm_notification')).rows).toEqual([{ text: 'פונה חדש שאל על מחיר' }]);
   });
+  it('a message sent from the phone (coexistence echo): saved as outgoing, starts nothing, does not open the window', async () => {
+    const a = await adminAgent();
+    await connect(a);
+    const dani = (await a.post('/api/customers').send({ first_name: 'דני', last_name: 'כהן', phone: '050-1234567' })).body;
+    const auto = (
+      await a.post('/api/automations').send({
+        name: 'כל הודעה',
+        trigger_type: 6,
+        actions: [{ seq: 1, action_type: 7, params: { user: 1, text: 'הודעה התקבלה' } }],
+      })
+    ).body;
+    await a.post(`/api/automations/${auto.id}/active`).send({ active: true });
+    const echo = (to: string, id: string) =>
+      processWebhook({
+        entry: [{ changes: [{ field: 'smb_message_echoes', value: { message_echoes: [{ from: '97235550000', to, id, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: 'אני בדרך' } }] } }] }],
+      });
+    await echo('972501234567', 'echo.1');
+    await echo('972501234567', 'echo.1'); // Meta sent it twice
+    await echo('972549998888', 'echo.2'); // nobody has this number
+    await runAll();
+    const msgs = (await pool.query('SELECT customer_id, phone, body, status, direction, sent_by_user_id, run_step_id FROM crm_message ORDER BY id')).rows;
+    expect(msgs).toEqual([
+      { customer_id: dani.id, phone: '972501234567', body: 'אני בדרך', status: 2, direction: 2, sent_by_user_id: null, run_step_id: null },
+      { customer_id: null, phone: '972549998888', body: 'אני בדרך', status: 2, direction: 2, sent_by_user_id: null, run_step_id: null },
+    ]);
+    expect((await pool.query('SELECT count(*)::int AS n FROM crm_automation_run')).rows[0].n).toBe(0);
+    const conv = (await a.get(`/api/whatsapp/conversation?customer_id=${dani.id}`)).body;
+    expect(conv.messages).toHaveLength(1);
+    expect(conv.window.open).toBe(false);
+    // A later status from Meta still updates it.
+    await status('echo.1', 'read');
+    expect((await pool.query("SELECT status FROM crm_message WHERE external_id = 'echo.1'")).rows[0].status).toBe(4);
+  });
 });
