@@ -5,6 +5,7 @@ import { ROLE_LABEL } from '../types';
 // Menu items are added stage by stage.
 export const NAV: { to: string; label: string; admin?: boolean }[] = [
   { to: '/customers', label: 'לקוחות' },
+  { to: '/events', label: 'אירועים' },
   { to: '/flows', label: 'סדרות', admin: true },
   { to: '/users', label: 'משתמשים', admin: true },
 ];

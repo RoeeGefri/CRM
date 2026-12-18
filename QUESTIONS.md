@@ -17,3 +17,9 @@ Questions that came up while building. Nothing here was decided in code: where a
 - **F1. Removing a state that events already passed through (Q3, Q5).** Until Q3/Q5 are decided, removing such a state is refused with an error ("יש אירועים שעברו במצב הזה"), because the event history points to it. A state no event used is removed with its transitions, as in the spec.
 - **F2. A transition from a state to itself.** Refused as an error. Is that right?
 - **F3. Editing an active flow.** Allowed, as the spec says (e.g. removing the only start state); the flow stays active even if it no longer passes the check. Should an active flow that becomes invalid be turned off?
+
+## Stage 3: events
+
+- **E1. "Who" in the history when an automation moves an event.** `changed_by_user_id` is left empty for automation steps and the screen shows "אוטומציה". Should the history point to the automation run instead?
+- **E2. Undo at an end state (Q7).** Still open. For now undo works the same from any state, including an end state.
+- **U2. Choosing an event owner.** Everyone can open events and change owners, but "רשימת משתמשים" is admin only. So there is a short list of active users (id and name only) that every user can read, used for the owner dropdown. Is that OK?

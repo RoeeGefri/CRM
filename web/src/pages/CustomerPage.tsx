@@ -2,12 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
 import CustomerForm from '../components/CustomerForm';
+import CustomerEvents from '../components/CustomerEvents';
 import { ErrorBox, Modal, PageHead } from '../components/ui';
 import { customerName, fmtDate, fmtDateTime, fmtPhone } from '../format';
 import { CUSTOMER_FIELDS, GENDER_LABEL, type Customer } from '../types';
 
-// Extra sections (events, messages) are added by later stages.
-export const CUSTOMER_SECTIONS: React.ComponentType<{ customer: Customer }>[] = [];
 
 export default function CustomerPage() {
   const { id } = useParams();
@@ -55,9 +54,7 @@ export default function CustomerPage() {
           <dd>{fmtDateTime(c.updated_at)}</dd>
         </dl>
       </div>
-      {CUSTOMER_SECTIONS.map((S, i) => (
-        <S key={i} customer={c} />
-      ))}
+      <CustomerEvents customer={c} />
       {editing && (
         <Modal title="עדכון לקוח" onClose={() => setEditing(false)}>
           <CustomerForm

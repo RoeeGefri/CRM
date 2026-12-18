@@ -8,7 +8,7 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 | 0 Users and login | stage-0-users | done |
 | 1 Customers | stage-1-customers | done |
 | 2 Flows | stage-2-flows | done |
-| 3 Events | stage-3-events | not started |
+| 3 Events | stage-3-events | done |
 | 5 Notifications | stage-5-notifications | not started |
 | 4 Automations (graph editor) | stage-4-automations | not started |
 | 6 WhatsApp | stage-6-whatsapp | not started |
@@ -29,3 +29,9 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 ### Stage 2: flows
 - Tables `crm_flow`, `crm_flow_state`, `crm_flow_transition`. All 9 functions from the spec. Changes are admin only; everyone can read flows.
 - Screens: flow list, flow page with a graph of states and transitions, states, transitions, validity check, activate / deactivate.
+
+### Stage 3: events
+- Tables `crm_event`, `crm_event_state_log`. All 8 functions: open event, current state, move, undo last step, history (from-state computed), customer events, search events, change owner.
+- Current state is never stored: it is the latest non-canceled log row (DISTINCT ON + the (event_id, seq) index).
+- Screens: events search, event page (move buttons, undo, flow graph with the current state, history), events on the customer page, open event.
+- A state that events used can no longer be removed from its flow (QUESTIONS.md F1).

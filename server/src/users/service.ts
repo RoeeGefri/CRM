@@ -114,3 +114,7 @@ export async function createFirstAdmin(fullName: string, email: string): Promise
   }
   return insertUser(fullName, email, ROLE_ADMIN);
 }
+
+export async function activeUserOptions(): Promise<{ id: number; full_name: string }[]> {
+  return query('SELECT id, full_name FROM crm_user WHERE is_active ORDER BY full_name, id');
+}

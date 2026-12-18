@@ -67,3 +67,33 @@ export interface FlowFull extends Flow {
   states: FlowState[];
   transitions: FlowTransition[];
 }
+
+export interface EventRow {
+  id: number;
+  customer_id: number;
+  flow_id: number;
+  opened_date: string;
+  owner_user_id: number | null;
+  flow_name: string;
+  current_state_id: number;
+  current_state_name: string;
+  current_state_is_end: boolean;
+  customer_name: string;
+  owner_name: string | null;
+}
+export interface HistoryRow {
+  id: number;
+  seq: number;
+  to_state_id: number;
+  to_state_name: string;
+  from_state_name: string | null;
+  changed_at: string;
+  changed_by_name: string | null;
+  is_canceled: boolean;
+  canceled_at: string | null;
+  canceled_by_name: string | null;
+}
+export interface UserOption {
+  id: number;
+  full_name: string;
+}

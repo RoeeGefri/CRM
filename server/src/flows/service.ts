@@ -181,12 +181,7 @@ export async function removeTransition(id: number): Promise<FlowFull> {
 export async function removeState(id: number): Promise<FlowFull> {
   const s = await getState(id);
   return tx(async (db) => {
-    const used = await one(
-      "SELECT 1 FROM information_schema.tables WHERE table_name = 'crm_event_state_log'",
-      [],
-      db,
-    );
-    if (used && (await one('SELECT 1 FROM crm_event_state_log WHERE to_state_id = $1 LIMIT 1', [id], db))) {
+    if (await one('SELECT 1 FROM crm_event_state_log WHERE to_state_id = $1 LIMIT 1', [id], db)) {
       throw new AppError(409, 'state_in_use', 'יש אירועים שעברו במצב הזה, ולכן אי אפשר להסיר אותו (שאלה Q3)');
     }
     await db.query('DELETE FROM crm_flow_transition WHERE from_state_id = $1 OR to_state_id = $1', [id]);

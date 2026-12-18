@@ -6,6 +6,8 @@ import Users from './pages/Users';
 import Customers from './pages/Customers';
 import CustomerPage from './pages/CustomerPage';
 import Flows from './pages/Flows';
+import Events from './pages/Events';
+import EventPage from './pages/EventPage';
 import FlowPage from './pages/FlowPage';
 
 export default function App() {
@@ -20,6 +22,8 @@ export default function App() {
         {isAdmin && <Route path="/flows/:id" element={<FlowPage />} />}
         <Route path="/customers" element={<Customers />} />
         <Route path="/customers/:id" element={<CustomerPage />} />
+        <Route path="/events" element={<Events />} />
+        <Route path="/events/:id" element={<EventPage />} />
         <Route path="/" element={<Navigate to="/customers" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
