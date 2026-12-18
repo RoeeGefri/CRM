@@ -9,7 +9,7 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 | 1 Customers | stage-1-customers | done |
 | 2 Flows | stage-2-flows | done |
 | 3 Events | stage-3-events | done |
-| 5 Notifications | stage-5-notifications | not started |
+| 5 Notifications | stage-5-notifications | done |
 | 4 Automations (graph editor) | stage-4-automations | not started |
 | 6 WhatsApp | stage-6-whatsapp | not started |
 
@@ -35,3 +35,8 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 - Current state is never stored: it is the latest non-canceled log row (DISTINCT ON + the (event_id, seq) index).
 - Screens: events search, event page (move buttons, undo, flow graph with the current state, history), events on the customer page, open event.
 - A state that events used can no longer be removed from its flow (QUESTIONS.md F1).
+
+### Stage 5: notifications
+- Table `crm_notification`. Functions: create (used by automation action 7, no screen creates them), my notifications, unread count, open (marks read, returns event or customer link), mark all read. Never deleted.
+- Screens: bell with unread count in the menu (refreshes every 30 seconds), notifications list.
+- Built before stage 4 because automation action 7 needs it.

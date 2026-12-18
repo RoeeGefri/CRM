@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { ROLE_LABEL } from '../types';
+import Bell from './Bell';
 
 // Menu items are added stage by stage.
 export const NAV: { to: string; label: string; admin?: boolean }[] = [
@@ -17,6 +18,7 @@ export default function Layout() {
       <aside className="side">
         <div className="brand">CRM</div>
         <nav>
+          <Bell />
           {NAV.filter((n) => !n.admin || isAdmin).map((n) => (
             <NavLink key={n.to} to={n.to}>
               {n.label}

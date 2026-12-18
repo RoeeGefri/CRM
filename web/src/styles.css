@@ -105,3 +105,6 @@ dl.props dd { margin: 0; }
 
 .react-flow__controls button { background: #fff; color: #333; padding: 0; border-radius: 0; }
 .react-flow__controls button:hover { background: #f0f0f0; filter: none; }
+
+.side nav a .count { background: #e53935; color: #fff; border-radius: 99px; padding: 0 7px; font-size: 12px; line-height: 18px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); }

@@ -7,6 +7,7 @@ import Customers from './pages/Customers';
 import CustomerPage from './pages/CustomerPage';
 import Flows from './pages/Flows';
 import Events from './pages/Events';
+import Notifications from './pages/Notifications';
 import EventPage from './pages/EventPage';
 import FlowPage from './pages/FlowPage';
 
@@ -23,6 +24,7 @@ export default function App() {
         <Route path="/customers" element={<Customers />} />
         <Route path="/customers/:id" element={<CustomerPage />} />
         <Route path="/events" element={<Events />} />
+        <Route path="/notifications" element={<Notifications />} />
         <Route path="/events/:id" element={<EventPage />} />
         <Route path="/" element={<Navigate to="/customers" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />

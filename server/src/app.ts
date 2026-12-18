@@ -10,6 +10,7 @@ import { usersRouter } from './routes/users.js';
 import { customersRouter } from './routes/customers.js';
 import { flowsRouter } from './routes/flows.js';
 import { eventsRouter } from './routes/events.js';
+import { notificationsRouter } from './routes/notifications.js';
 
 export function createApp() {
   const app = express();
@@ -23,6 +24,7 @@ export function createApp() {
   app.use('/api/customers', customersRouter);
   app.use('/api/flows', flowsRouter);
   app.use('/api/events', eventsRouter);
+  app.use('/api/notifications', notificationsRouter);
 
   app.use('/api', (_req, _res, next) => next(new AppError(404, 'not_found', 'לא נמצא')));
 
