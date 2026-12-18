@@ -11,8 +11,11 @@ import { customersRouter } from './routes/customers.js';
 import { flowsRouter } from './routes/flows.js';
 import { eventsRouter } from './routes/events.js';
 import { notificationsRouter } from './routes/notifications.js';
+import { automationsRouter } from './routes/automations.js';
+import { registerAutomationHooks } from './automations/engine.js';
 
 export function createApp() {
+  registerAutomationHooks();
   const app = express();
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
@@ -25,6 +28,7 @@ export function createApp() {
   app.use('/api/flows', flowsRouter);
   app.use('/api/events', eventsRouter);
   app.use('/api/notifications', notificationsRouter);
+  app.use('/api/automations', automationsRouter);
 
   app.use('/api', (_req, _res, next) => next(new AppError(404, 'not_found', 'לא נמצא')));
 

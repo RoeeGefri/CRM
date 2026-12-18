@@ -1,6 +1,7 @@
 import { one, query, pool, type Db } from '../db.js';
 import { AppError, badRequest, notFound } from '../errors.js';
 import { normalizePhone } from '../phone.js';
+import { emit } from '../hooks.js';
 
 export interface Customer {
   id: number;
@@ -116,11 +117,13 @@ export async function createCustomer(input: Record<string, unknown>, db: Db = po
   await checkIdNumber(values.id_number, null, db);
   const cols = CUSTOMER_FIELDS.join(', ');
   const params = CUSTOMER_FIELDS.map((_, i) => `$${i + 1}`).join(', ');
-  return (await one<Customer>(
+  const customer = (await one<Customer>(
     `INSERT INTO crm_customer (${cols}) VALUES (${params}) RETURNING *`,
     CUSTOMER_FIELDS.map((f) => values[f]),
     db,
   ))!;
+  if (db === pool) await emit({ type: 'customer.created', customerId: customer.id });
+  return customer;
 }
 
 // עדכון לקוח: only the fields that were sent. Also returns which fields really changed.
@@ -147,6 +150,7 @@ export async function updateCustomer(
     params,
     db,
   ))!;
+  if (changed.length && db === pool) await emit({ type: 'customer.changed', customerId: id, fields: changed });
   return { customer, changed, before };
 }
 

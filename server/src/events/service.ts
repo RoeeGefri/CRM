@@ -3,6 +3,7 @@ import { AppError, badRequest, notFound } from '../errors.js';
 import { getCustomer } from '../customers/service.js';
 import { getFlow, getState, possibleTransitions } from '../flows/service.js';
 import { getUser } from '../users/service.js';
+import { emit } from '../hooks.js';
 
 export interface CrmEvent {
   id: number;
@@ -100,7 +101,12 @@ export async function openEvent(
     ))!;
     return { event: await getEvent(ev.id, db), log };
   };
-  return db ? work(db) : tx(work);
+  if (db) return work(db);
+  const res = await tx(work);
+  const e = res.event;
+  await emit({ type: 'event.opened', eventId: e.id, flowId: e.flow_id, customerId: e.customer_id });
+  await emit({ type: 'event.entered_state', eventId: e.id, flowId: e.flow_id, customerId: e.customer_id, stateId: res.log.to_state_id });
+  return res;
 }
 
 // מצב נוכחי של אירוע
@@ -141,7 +147,11 @@ export async function moveEvent(
       db,
     ))!;
   };
-  return db ? work(db) : tx(work);
+  if (db) return work(db);
+  const log = await tx(work);
+  const e = await getEvent(eventId);
+  await emit({ type: 'event.entered_state', eventId, flowId: e.flow_id, customerId: e.customer_id, stateId: log.to_state_id });
+  return log;
 }
 
 // ביטול הצעד האחרון: marks the last non-canceled row as canceled. The opening row cannot be canceled.

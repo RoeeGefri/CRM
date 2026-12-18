@@ -12,6 +12,10 @@ export const config = {
   googleClientId: env.GOOGLE_CLIENT_ID ?? '',
   // Dev login: localhost only. Never active in production, even if the flag is set.
   devLogin: env.DEV_LOGIN === 'true' && env.NODE_ENV !== 'production',
+  // The automation worker runs in the server; tests drive it by hand.
+  automationWorker: env.NODE_ENV !== 'test',
+  // Time zone for time-based triggers (a birthday starts at local midnight).
+  timezone: env.TZ_NAME ?? 'Asia/Jerusalem',
 };
 
 if (config.isProduction && config.sessionSecret === 'dev-only-secret-change-me') {
