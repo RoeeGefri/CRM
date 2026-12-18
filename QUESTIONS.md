@@ -35,3 +35,12 @@ Questions that came up while building. Nothing here was decided in code: where a
 - **A7. Positions of boxes in the graph editor.** The ERD has no field for them, so the graph is laid out automatically each time (you can drag boxes, but positions are not saved). Add x/y fields to crm_automation_action?
 - **A8. Turning off an automation while runs are waiting.** The waiting runs continue. Should they stop?
 - **A9. Who is "changed by" for an event moved by an automation** - see E1.
+
+## Stage 6: WhatsApp
+
+- **W1. Connection settings screen.** The spec has no function for saving `crm_integration` (phone number ID, WABA ID, token, verify token). Built a small admin screen (וואטסאפ > הגדרות) that saves the one row. Should this be added to the spec as a function?
+- **W2. Trigger 6 for unknown numbers.** A message from a number with no customer can still start an automation, but actions that need a customer (update field, open event, send WhatsApp to customer...) fail in that run. Should trigger 6 run only for known customers, or should it create a customer?
+- **W3. Media messages.** Images/files are stored as a reference (`meta-media:<id>`), not downloaded. Do you want media downloaded and shown?
+- **W4. Manual send screen.** Supports free text (inside the 24h window) and approved templates. Sending media by hand is not built.
+- **W5. Secrets.** `META_APP_SECRET` (checks the webhook signature) and `ENCRYPTION_KEY` (encrypts the access token) go in `.env`. Without META_APP_SECRET, outside production, the webhook is accepted unsigned.
+- **W6. Webhook on localhost.** Meta needs a public https address. For testing on localhost use a tunnel such as ngrok and enter `https://<tunnel>/api/whatsapp/webhook` in Meta.

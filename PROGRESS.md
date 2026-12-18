@@ -11,7 +11,7 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 | 3 Events | stage-3-events | done |
 | 5 Notifications | stage-5-notifications | done |
 | 4 Automations (graph editor) | stage-4-automations | done |
-| 6 WhatsApp | stage-6-whatsapp | not started |
+| 6 WhatsApp | stage-6-whatsapp | done, merged to main |
 
 ## Stage notes
 
@@ -48,3 +48,9 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 - Runs: steps wait in `crm_automation_run_step` (status 1 + scheduled_for) and a worker in the server picks them from PostgreSQL, so waits survive a restart. No extra job tables.
 - Loops (Q9): checked on activation and on save of an active automation; a warning the admin can accept ("להמשיך בכל זאת"), stored in loop_ack_by/at. At runtime, depth above `crm_settings.max_automation_depth` fails the run; `max_steps_per_run` stops loops inside one automation.
 - Screens: automations list with the max-depth setting, graph editor (trigger, steps, arrows for next / yes / no, drag to connect), runs and their steps.
+
+### Stage 6: WhatsApp
+- Meta Cloud API: webhook (verify + signed POST), inbound messages, delivery statuses, 24h window, send text/template, inbox (assigned + unassigned), conversation, link to customer, template sync.
+- Automations: trigger 6 (message received, optional "new contacts only"), action 5 (send WhatsApp, waits for delivery), action 13 (wait for reply with timeout), condition sources 6-8 (reply text / button / replied).
+- Screens: וואטסאפ inbox + conversation, settings + templates (admin), editor support for the new trigger/actions/sources.
+- Open questions: W1-W6 in QUESTIONS.md.

@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { api } from '../../api';
 import { CUSTOMER_FIELD_OPTIONS, VARIABLES_HINT, type Action } from '../../automationMeta';
 import type { Flow, FlowFull, UserOption } from '../../types';
 import { Field } from '../ui';
@@ -198,6 +200,22 @@ export default function ActionParams({
           )}
         </>
       );
+    case 5:
+      return <WhatsAppParams p={p} onChange={onChange} />;
+    case 13:
+      return (
+        <>
+          <div className="small muted">מחכה עד כמה זמן לתשובה. ממשיכה בתשובה הראשונה, או בסוף הזמן בלי תשובה.</div>
+          <div className="row">
+            <input type="number" min={1} value={p.amount ?? 1} onChange={(e) => set('amount', Number(e.target.value))} style={{ width: 90 }} />
+            <select value={p.unit ?? 'days'} onChange={(e) => set('unit', e.target.value)} style={{ width: 'auto' }}>
+              <option value="minutes">דקות</option>
+              <option value="hours">שעות</option>
+              <option value="days">ימים</option>
+            </select>
+          </div>
+        </>
+      );
     case 12:
       return (
         <>
@@ -217,4 +235,100 @@ export default function ActionParams({
     default:
       return null;
   }
+}
+
+interface Template {
+  id: number;
+  name: string;
+  language: string;
+  body: string | null;
+  variable_count: number;
+}
+
+function WhatsAppParams({ p, onChange }: { p: Record<string, any>; onChange: (p: Record<string, any>) => void }) {
+  const [templates, setTemplates] = useState<Template[]>([]);
+  useEffect(() => {
+    api.get<Template[]>('/whatsapp/templates?approved=1').then(setTemplates, () => {});
+  }, []);
+  const set = (k: string, v: unknown) => onChange({ ...p, [k]: v });
+  const tpl = templates.find((t) => t.id === p.template);
+  return (
+    <>
+      <Field label="אל (טלפון)">
+        <input dir="ltr" value={p.to ?? '{customer.phone}'} onChange={(e) => set('to', e.target.value)} />
+      </Field>
+      <Field label="סוג">
+        <select
+          value={p.kind}
+          onChange={(e) => {
+            const kind = e.target.value;
+            onChange(
+              kind === 'template'
+                ? { to: p.to, kind, template: null, variables: [] }
+                : kind === 'buttons'
+                  ? { to: p.to, kind, text: p.text ?? '', buttons: ['', ''] }
+                  : kind === 'document'
+                    ? { to: p.to, kind, text: p.text ?? '', document_url: 'https://' }
+                    : { to: p.to, kind, text: p.text ?? '' },
+            );
+          }}
+        >
+          <option value="text">טקסט</option>
+          <option value="template">תבנית</option>
+          <option value="buttons">כפתורים</option>
+          <option value="document">מסמך</option>
+        </select>
+      </Field>
+      {p.kind === 'template' ? (
+        <>
+          <Field label="תבנית (רק מאושרות)">
+            <select
+              value={p.template ?? ''}
+              onChange={(e) => {
+                const t = templates.find((x) => x.id === Number(e.target.value));
+                onChange({ ...p, template: t?.id ?? null, variables: Array(t?.variable_count ?? 0).fill('') });
+              }}
+            >
+              <option value="">בחירה…</option>
+              {templates.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({t.language})
+                </option>
+              ))}
+            </select>
+          </Field>
+          {tpl?.body && <div className="small muted">{tpl.body}</div>}
+          {(p.variables ?? []).map((v: string, i: number) => (
+            <Field key={i} label={`{{${i + 1}}}`}>
+              <input value={v} onChange={(e) => set('variables', p.variables.map((x: string, j: number) => (j === i ? e.target.value : x)))} />
+            </Field>
+          ))}
+        </>
+      ) : (
+        <Field label={p.kind === 'document' ? 'כיתוב (לא חובה)' : 'טקסט'}>
+          <textarea value={p.text ?? ''} onChange={(e) => set('text', e.target.value)} />
+        </Field>
+      )}
+      {p.kind === 'buttons' &&
+        [0, 1, 2].map((i) => (
+          <Field key={i} label={`כפתור ${i + 1}${i ? ' (לא חובה)' : ''}`}>
+            <input
+              maxLength={20}
+              value={(p.buttons ?? [])[i] ?? ''}
+              onChange={(e) => {
+                const b = [...(p.buttons ?? [])];
+                b[i] = e.target.value;
+                set('buttons', b);
+              }}
+            />
+          </Field>
+        ))}
+      {p.kind === 'document' && (
+        <Field label="קישור למסמך">
+          <input dir="ltr" value={p.document_url ?? ''} onChange={(e) => set('document_url', e.target.value)} />
+        </Field>
+      )}
+      <div className="small muted">{VARIABLES_HINT}. מחוץ לחלון 24 השעות מותרת רק תבנית. הצעד מצליח כשההודעה נמסרה.</div>
+    </>
+  );
 }

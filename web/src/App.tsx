@@ -10,6 +10,8 @@ import Events from './pages/Events';
 import Notifications from './pages/Notifications';
 import Automations from './pages/Automations';
 import AutomationEditor from './pages/AutomationEditor';
+import WhatsApp from './pages/WhatsApp';
+import WhatsAppSettings from './pages/WhatsAppSettings';
 import EventPage from './pages/EventPage';
 import FlowPage from './pages/FlowPage';
 
@@ -29,6 +31,8 @@ export default function App() {
         <Route path="/customers/:id" element={<CustomerPage />} />
         <Route path="/events" element={<Events />} />
         <Route path="/notifications" element={<Notifications />} />
+        <Route path="/whatsapp" element={<WhatsApp />} />
+        {isAdmin && <Route path="/whatsapp/settings" element={<WhatsAppSettings />} />}
         <Route path="/events/:id" element={<EventPage />} />
         <Route path="/" element={<Navigate to="/customers" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />

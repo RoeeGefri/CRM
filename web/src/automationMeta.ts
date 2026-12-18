@@ -35,6 +35,7 @@ export interface AutomationDef {
   max_steps_per_run: number;
   loop_ack_by_user_id: number | null;
   loop_ack_at: string | null;
+  new_contacts_only: boolean;
   conditions: Condition[];
   actions: Action[];
 }
@@ -45,6 +46,7 @@ export const TRIGGERS: Record<number, string> = {
   3: 'לקוח נוצר',
   4: 'שדה בלקוח השתנה',
   5: 'מבוסס זמן',
+  6: 'הודעת וואטסאפ התקבלה',
 };
 
 export const ACTIONS: Record<number, string> = {
@@ -52,12 +54,14 @@ export const ACTIONS: Record<number, string> = {
   2: 'מעבר מצב באירוע',
   3: 'פתיחת אירוע',
   4: 'מייל',
+  5: 'וואטסאפ',
   7: 'התראה למשתמש',
   8: 'webhook',
   9: 'המתנה',
   10: 'תנאי (IF)',
   11: 'שיוך אחראי',
   12: 'סיום',
+  13: 'המתנה לתשובה',
 };
 // Types that need an event in the run (triggers 1, 2).
 export const EVENT_ONLY_ACTIONS = new Set([2, 11]);
@@ -68,6 +72,9 @@ export const SOURCES: Record<number, string> = {
   3: 'מצב נוכחי של אירוע',
   4: 'תוצאת צעד',
   5: 'מספר ביצועים של צעד',
+  6: 'טקסט התשובה',
+  7: 'הכפתור שנלחץ',
+  8: 'האם ענה',
 };
 
 export const OPERATORS: Record<number, string> = {
@@ -131,6 +138,10 @@ export function defaultParams(type: number): Record<string, any> | null {
       return { mode: 'fixed', user: null };
     case 12:
       return { result: 'success' };
+    case 5:
+      return { to: '{customer.phone}', kind: 'text', text: '' };
+    case 13:
+      return { amount: 1, unit: 'days' };
     default:
       return null;
   }

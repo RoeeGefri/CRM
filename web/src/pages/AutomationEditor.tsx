@@ -103,6 +103,10 @@ function summary(a: Action, users: UserOption[], flowCache: Record<number, FlowF
       return p.mode === 'fixed' ? userName(p.user) : p.mode === 'round_robin' ? 'לפי תור' : 'הכי מעט פתוחים';
     case 12:
       return p.result === 'failed' ? `נכשלה: ${p.message ?? ''}` : 'הצליחה';
+    case 5:
+      return { text: 'טקסט', template: 'תבנית', buttons: 'כפתורים', document: 'מסמך' }[p.kind as string] + (p.text ? `: ${p.text}` : '');
+    case 13:
+      return `עד ${p.amount} ${{ minutes: 'דקות', hours: 'שעות', days: 'ימים' }[p.unit as string] ?? ''}`;
     default:
       return '';
   }
@@ -157,6 +161,7 @@ export default function AutomationEditor() {
     if (def.trigger_type === 4) trigSub = CUSTOMER_FIELD_OPTIONS.find((f) => f.value === def.field_name)?.label ?? 'בחירת שדה';
     if (def.trigger_type === 5)
       trigSub = `${CUSTOMER_DATE_FIELDS.find((f) => f.value === def.field_name)?.label ?? ''} ${def.offset_amount ?? 0} ${def.offset_unit === 1 ? 'שעות' : 'ימים'}`;
+    if (def.trigger_type === 6 && def.new_contacts_only) trigSub = 'רק מספר שאינו מוכר';
     if (def.conditions.length) trigSub += ` · ${def.conditions.length} תנאים`;
     nodes.push({ id: 'trigger', type: 'g', position: { x: 0, y: 0 }, data: { kind: 'trigger', title: `טריגר: ${TRIGGERS[def.trigger_type]}`, subtitle: trigSub, selected: selected === 'trigger' } });
     let finishN = 0;
@@ -408,7 +413,7 @@ export default function AutomationEditor() {
                       conditions={sel.conditions}
                       logic={sel.condition_logic ?? 1}
                       onChange={(conditions, logic) => updateAction(sel.seq, { conditions, condition_logic: logic })}
-                      sources={isEventTrigger ? [1, 2, 3, 4, 5] : [1, 4, 5]}
+                      sources={isEventTrigger ? [1, 2, 3, 4, 5, 6, 7, 8] : [1, 4, 5, 6, 7, 8]}
                       flow={flow}
                       steps={seqs}
                     />
@@ -567,6 +572,7 @@ function TriggerPanel({
               offset_amount: t === 5 ? 0 : null,
               offset_unit: t === 5 ? 2 : null,
               conditions: t === 1 || t === 2 ? def.conditions : def.conditions.filter((c) => c.source === 1),
+              new_contacts_only: t === 6 ? def.new_contacts_only : false,
             });
           }}
         >
@@ -633,13 +639,19 @@ function TriggerPanel({
           <div className="small muted">שלילי = לפני, חיובי = אחרי. תאריך לידה נספר כל שנה.</div>
         </>
       )}
+      {def.trigger_type === 6 && (
+        <label className="check">
+          <input type="checkbox" checked={def.new_contacts_only} onChange={(e) => set({ new_contacts_only: e.target.checked })} />
+          רק מספר שאינו מוכר (פונה חדש)
+        </label>
+      )}
       <div className="field">
         <span>תנאים להתחלת ריצה</span>
         <ConditionsEditor
           conditions={def.conditions}
           logic={def.condition_logic}
           onChange={(conditions, logic) => set({ conditions, condition_logic: logic })}
-          sources={isEventTrigger ? [1, 2, 3] : [1]}
+          sources={isEventTrigger ? [1, 2, 3] : def.trigger_type === 6 ? [1, 6, 7] : [1]}
           flow={flow}
           steps={[]}
         />

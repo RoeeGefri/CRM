@@ -36,6 +36,9 @@ export default function CustomerPage() {
         <Link to="/customers">לקוחות</Link> /
       </div>
       <PageHead title={customerName(c)}>
+        <Link to={`/whatsapp?customer=${c.id}`}>
+          <button className="secondary">וואטסאפ</button>
+        </Link>
         <button className="secondary" onClick={() => setEditing(true)}>
           עדכון לקוח
         </button>
