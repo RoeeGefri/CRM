@@ -5,10 +5,18 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 | Stage | Branch | Status |
 |---|---|---|
 | Setup (repo, spec, docs) | main | done |
-| 0 Users and login | stage-0-users | in progress |
+| 0 Users and login | stage-0-users | done |
 | 1 Customers | stage-1-customers | not started |
 | 2 Flows | stage-2-flows | not started |
 | 3 Events | stage-3-events | not started |
 | 5 Notifications | stage-5-notifications | not started |
 | 4 Automations (graph editor) | stage-4-automations | not started |
 | 6 WhatsApp | stage-6-whatsapp | not started |
+
+## Stage notes
+
+### Stage 0: users and login
+- Table `crm_user`. Functions: Google login, logout, current user (checked on every request, so a deactivated user is out on their next click), add / update / list users (admin only, an admin cannot deactivate or demote themselves), create first admin (`npm run create-admin`).
+- Login session = a signed cookie with the user id (the spec has no session table).
+- Dev login for localhost (`DEV_LOGIN=true`), approved by roee on 2026-12-18.
+- Infrastructure table outside the ERD: `schema_migrations` (which migration files already ran).

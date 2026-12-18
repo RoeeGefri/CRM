@@ -1,0 +1,52 @@
+# CRM
+
+A small CRM. The spec is in `spec/crm-spec.html` (open it in a browser). Build progress is in `PROGRESS.md`, and questions that came up during development are in `QUESTIONS.md`.
+
+Stack: React + TypeScript (Vite) in `web/`, Node + TypeScript (Express) in `server/`, PostgreSQL.
+
+## Run on localhost
+
+You need **Node 22+** and **PostgreSQL 16** (either Docker, or a normal PostgreSQL install).
+
+```bash
+git clone https://github.com/RoeeGefri/CRM.git
+cd CRM
+npm install
+cp .env.example .env          # Windows: copy .env.example .env
+```
+
+**Database**, one of:
+
+- Docker: `docker compose up -d` (creates the `crm` and `crm_test` databases, user `postgres`, password `postgres`).
+- Installed PostgreSQL: create two databases, `crm` and `crm_test`, and put the right user and password in `DATABASE_URL` and `TEST_DATABASE_URL` in `.env`.
+
+**First admin** (runs once; creates the tables too):
+
+```bash
+npm run create-admin -- "Your Name" you@gmail.com
+```
+
+**Start**:
+
+```bash
+npm run dev
+```
+
+Open http://localhost:5173.
+
+- **Dev login** (localhost only): with `DEV_LOGIN=true` in `.env`, the login screen has an email box. Type the email of an existing active user. It never works when `NODE_ENV=production`.
+- **Google login**: create an OAuth Client ID (type "Web application") in Google Cloud Console, add `http://localhost:5173` to "Authorized JavaScript origins", and put the Client ID in `GOOGLE_CLIENT_ID` in `.env`.
+
+## Tests
+
+```bash
+npm test
+```
+
+The tests run against the `crm_test` database and wipe it on every run.
+
+## Layout
+
+- `server/migrations/` SQL migrations, one per stage. They run automatically when the server starts.
+- `server/src/` the API. One folder per entity group (users, customers, flows, events, ...): `service.ts` holds the functions from the spec's processes tab, routes call them.
+- `web/src/` the screens.

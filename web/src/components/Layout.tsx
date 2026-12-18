@@ -1,0 +1,34 @@
+import { NavLink, Outlet } from 'react-router-dom';
+import { useAuth } from '../auth';
+import { ROLE_LABEL } from '../types';
+
+// Menu items are added stage by stage.
+export const NAV: { to: string; label: string; admin?: boolean }[] = [{ to: '/users', label: 'משתמשים', admin: true }];
+
+export default function Layout() {
+  const { user, logout, isAdmin } = useAuth();
+  return (
+    <div className="shell">
+      <aside className="side">
+        <div className="brand">CRM</div>
+        <nav>
+          {NAV.filter((n) => !n.admin || isAdmin).map((n) => (
+            <NavLink key={n.to} to={n.to}>
+              {n.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="me">
+          <div>{user?.full_name}</div>
+          <div className="small muted">{user && ROLE_LABEL[user.role]}</div>
+          <button className="link" onClick={logout}>
+            יציאה
+          </button>
+        </div>
+      </aside>
+      <main className="main">
+        <Outlet />
+      </main>
+    </div>
+  );
+}
