@@ -1,0 +1,220 @@
+import { CUSTOMER_FIELD_OPTIONS, VARIABLES_HINT, type Action } from '../../automationMeta';
+import type { Flow, FlowFull, UserOption } from '../../types';
+import { Field } from '../ui';
+
+// The params form for one action type (what is saved in crm_automation_action.params).
+export default function ActionParams({
+  action,
+  onChange,
+  flow,
+  flows,
+  flowCache,
+  users,
+}: {
+  action: Action;
+  onChange: (p: Record<string, any>) => void;
+  flow: FlowFull | null;
+  flows: Flow[];
+  flowCache: Record<number, FlowFull>;
+  users: UserOption[];
+}) {
+  const p = action.params ?? {};
+  const set = (k: string, v: unknown) => onChange({ ...p, [k]: v });
+  const hint = <div className="small muted">{VARIABLES_HINT}</div>;
+
+  switch (action.action_type) {
+    case 1:
+      return (
+        <>
+          <Field label="שדה">
+            <select value={p.field} onChange={(e) => set('field', e.target.value)}>
+              {CUSTOMER_FIELD_OPTIONS.filter((f) => !['id', 'created_at', 'updated_at'].includes(f.value)).map((f) => (
+                <option key={f.value} value={f.value}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="ערך">
+            <input value={p.value ?? ''} onChange={(e) => set('value', e.target.value)} />
+          </Field>
+          {hint}
+        </>
+      );
+    case 2:
+      return (
+        <Field label="למצב">
+          <select value={p.to_state ?? ''} onChange={(e) => set('to_state', Number(e.target.value) || null)}>
+            <option value="">בחירה…</option>
+            {flow?.states.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      );
+    case 3: {
+      const f = p.flow ? flowCache[p.flow] : null;
+      return (
+        <>
+          <Field label="סדרה">
+            <select value={p.flow ?? ''} onChange={(e) => onChange({ flow: Number(e.target.value) || null, start_state: null })}>
+              <option value="">בחירה…</option>
+              {flows.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="מצב התחלה">
+            <select value={p.start_state ?? ''} onChange={(e) => set('start_state', Number(e.target.value) || null)}>
+              <option value="">היחיד בסדרה</option>
+              {f?.states
+                .filter((s) => s.is_start)
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+            </select>
+          </Field>
+        </>
+      );
+    }
+    case 4:
+      return (
+        <>
+          <Field label="נמען">
+            <input dir="ltr" value={p.to ?? ''} onChange={(e) => set('to', e.target.value)} />
+          </Field>
+          <Field label="נושא">
+            <input value={p.subject ?? ''} onChange={(e) => set('subject', e.target.value)} />
+          </Field>
+          <Field label="תוכן">
+            <textarea value={p.body ?? ''} onChange={(e) => set('body', e.target.value)} />
+          </Field>
+          {hint}
+        </>
+      );
+    case 7:
+      return (
+        <>
+          <Field label="למי">
+            <select value={p.user ?? ''} onChange={(e) => set('user', e.target.value === 'owner' ? 'owner' : Number(e.target.value))}>
+              <option value="owner">האחראי של האירוע</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.full_name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="טקסט">
+            <textarea value={p.text ?? ''} onChange={(e) => set('text', e.target.value)} />
+          </Field>
+          {hint}
+        </>
+      );
+    case 8:
+      return (
+        <>
+          <Field label="כתובת">
+            <input dir="ltr" value={p.url ?? ''} onChange={(e) => set('url', e.target.value)} />
+          </Field>
+          <Field label="שיטה">
+            <select value={p.method ?? 'POST'} onChange={(e) => set('method', e.target.value)}>
+              <option>POST</option>
+              <option>GET</option>
+            </select>
+          </Field>
+          <Field label="גוף (JSON, אפשר עם משתנים)">
+            <textarea
+              dir="ltr"
+              defaultValue={p.body === null || p.body === undefined ? '' : JSON.stringify(p.body, null, 2)}
+              onBlur={(e) => {
+                const t = e.target.value.trim();
+                if (!t) return set('body', null);
+                try {
+                  set('body', JSON.parse(t));
+                } catch {
+                  set('body', t);
+                }
+              }}
+            />
+          </Field>
+          <div className="small muted">תשובה שאינה 2xx או חוסר תשובה תוך 10 שניות: הצעד נכשל.</div>
+        </>
+      );
+    case 9:
+      return (
+        <div className="row">
+          <input type="number" min={1} value={p.amount ?? 1} onChange={(e) => set('amount', Number(e.target.value))} style={{ width: 90 }} />
+          <select value={p.unit ?? 'days'} onChange={(e) => set('unit', e.target.value)} style={{ width: 'auto' }}>
+            <option value="minutes">דקות</option>
+            <option value="hours">שעות</option>
+            <option value="days">ימים</option>
+          </select>
+        </div>
+      );
+    case 11:
+      return (
+        <>
+          <Field label="אופן">
+            <select value={p.mode} onChange={(e) => onChange(e.target.value === 'fixed' ? { mode: 'fixed', user: null } : { mode: e.target.value, users: [] })}>
+              <option value="fixed">משתמש קבוע</option>
+              <option value="round_robin">לפי תור (round robin)</option>
+              <option value="least_open">למי שיש הכי מעט אירועים פתוחים</option>
+            </select>
+          </Field>
+          {p.mode === 'fixed' ? (
+            <Field label="משתמש">
+              <select value={p.user ?? ''} onChange={(e) => set('user', Number(e.target.value) || null)}>
+                <option value="">בחירה…</option>
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.full_name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : (
+            <div className="field">
+              <span>משתמשים</span>
+              {users.map((u) => (
+                <label key={u.id} className="check">
+                  <input
+                    type="checkbox"
+                    checked={(p.users ?? []).includes(u.id)}
+                    onChange={(e) =>
+                      set('users', e.target.checked ? [...(p.users ?? []), u.id] : (p.users ?? []).filter((x: number) => x !== u.id))
+                    }
+                  />
+                  {u.full_name}
+                </label>
+              ))}
+            </div>
+          )}
+        </>
+      );
+    case 12:
+      return (
+        <>
+          <Field label="תוצאה">
+            <select value={p.result} onChange={(e) => onChange(e.target.value === 'failed' ? { result: 'failed', message: '' } : { result: 'success' })}>
+              <option value="success">הצליחה</option>
+              <option value="failed">נכשלה</option>
+            </select>
+          </Field>
+          {p.result === 'failed' && (
+            <Field label="הסבר">
+              <input value={p.message ?? ''} onChange={(e) => set('message', e.target.value)} />
+            </Field>
+          )}
+        </>
+      );
+    default:
+      return null;
+  }
+}

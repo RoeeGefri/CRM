@@ -23,3 +23,15 @@ Questions that came up while building. Nothing here was decided in code: where a
 - **E1. "Who" in the history when an automation moves an event.** `changed_by_user_id` is left empty for automation steps and the screen shows "אוטומציה". Should the history point to the automation run instead?
 - **E2. Undo at an end state (Q7).** Still open. For now undo works the same from any state, including an end state.
 - **U2. Choosing an event owner.** Everyone can open events and change owners, but "רשימת משתמשים" is admin only. So there is a short list of active users (id and name only) that every user can read, used for the owner dropdown. Is that OK?
+
+## Stage 4: automations
+
+- **A1. Trigger 2 ("event entered state") when an event is opened.** Opening writes the start state, so trigger 2 also fires for the start state (together with trigger 1). Undo does not fire trigger 2. OK?
+- **A2. Trigger conditions that don't match.** No run row is created (otherwise every customer change would leave a run). OK?
+- **A3. Deleting an action that already ran.** The run history keeps its steps, but their link to the action is cleared (shown as "נמחקה"). A waiting step whose action was deleted fails the run.
+- **A4. Round robin "who got the last one".** Derived from the current owner of the event of the last run where this action succeeded (there is no field for "assigned user" on the step). If that owner was changed by hand, the order shifts.
+- **A5. Time-based trigger.** Checked every minute. `birth_date` counts every year (birthday, at local midnight, Asia/Jerusalem); `created_at` / `updated_at` count once. A run is started if the moment fell within the last day and the customer had no run of this automation since, so a server that was down more than a day skips it.
+- **A6. Email (action 4).** Needs SMTP settings in `.env` (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM). Without them the step fails with a clear error. Which mail provider do you want?
+- **A7. Positions of boxes in the graph editor.** The ERD has no field for them, so the graph is laid out automatically each time (you can drag boxes, but positions are not saved). Add x/y fields to crm_automation_action?
+- **A8. Turning off an automation while runs are waiting.** The waiting runs continue. Should they stop?
+- **A9. Who is "changed by" for an event moved by an automation** - see E1.

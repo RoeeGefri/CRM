@@ -8,6 +8,8 @@ import CustomerPage from './pages/CustomerPage';
 import Flows from './pages/Flows';
 import Events from './pages/Events';
 import Notifications from './pages/Notifications';
+import Automations from './pages/Automations';
+import AutomationEditor from './pages/AutomationEditor';
 import EventPage from './pages/EventPage';
 import FlowPage from './pages/FlowPage';
 
@@ -21,6 +23,8 @@ export default function App() {
         {isAdmin && <Route path="/users" element={<Users />} />}
         {isAdmin && <Route path="/flows" element={<Flows />} />}
         {isAdmin && <Route path="/flows/:id" element={<FlowPage />} />}
+        {isAdmin && <Route path="/automations" element={<Automations />} />}
+        {isAdmin && <Route path="/automations/:id" element={<AutomationEditor />} />}
         <Route path="/customers" element={<Customers />} />
         <Route path="/customers/:id" element={<CustomerPage />} />
         <Route path="/events" element={<Events />} />

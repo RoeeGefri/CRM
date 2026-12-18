@@ -10,7 +10,7 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 | 2 Flows | stage-2-flows | done |
 | 3 Events | stage-3-events | done |
 | 5 Notifications | stage-5-notifications | done |
-| 4 Automations (graph editor) | stage-4-automations | not started |
+| 4 Automations (graph editor) | stage-4-automations | done |
 | 6 WhatsApp | stage-6-whatsapp | not started |
 
 ## Stage notes
@@ -40,3 +40,11 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 - Table `crm_notification`. Functions: create (used by automation action 7, no screen creates them), my notifications, unread count, open (marks read, returns event or customer link), mark all read. Never deleted.
 - Screens: bell with unread count in the menu (refreshes every 30 seconds), notifications list.
 - Built before stage 4 because automation action 7 needs it.
+
+### Stage 4: automations
+- Tables `crm_settings`, `crm_automation`, `crm_automation_condition`, `crm_automation_action`, `crm_automation_run`, `crm_automation_run_step`.
+- Triggers 1-5. Actions 1, 2, 3, 4 (email over SMTP), 7, 8, 9, 10 (IF), 11, 12. Action 6 (SMS) is not built (future task F1); action 5 (WhatsApp) comes in stage 6.
+- Trigger conditions and IF conditions (sources 1-5, operators 1-8, AND/OR). Variables in text: `{customer.x}`, `{event.flow}`, `{event.state}`, `{owner.full_name}`.
+- Runs: steps wait in `crm_automation_run_step` (status 1 + scheduled_for) and a worker in the server picks them from PostgreSQL, so waits survive a restart. No extra job tables.
+- Loops (Q9): checked on activation and on save of an active automation; a warning the admin can accept ("להמשיך בכל זאת"), stored in loop_ack_by/at. At runtime, depth above `crm_settings.max_automation_depth` fails the run; `max_steps_per_run` stops loops inside one automation.
+- Screens: automations list with the max-depth setting, graph editor (trigger, steps, arrows for next / yes / no, drag to connect), runs and their steps.
