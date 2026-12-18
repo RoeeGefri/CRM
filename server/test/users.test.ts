@@ -99,4 +99,17 @@ describe('stage 0: users', () => {
     expect((await admin.patch(`/api/users/${me.id}`).send({ role: 2 })).status).toBe(400);
     expect((await admin.patch(`/api/users/${me.id}`).send({ full_name: 'New' })).status).toBe(200);
   });
+  it('dev login only from localhost: refused through a tunnel or another host', async () => {
+    await makeUser('dev@example.com', 1);
+    const ok = await request(app).post('/api/auth/dev-login').send({ email: 'dev@example.com' });
+    expect(ok.status).toBe(200);
+    const tunnel = await request(app).post('/api/auth/dev-login').set('X-Forwarded-For', '203.0.113.9').send({ email: 'dev@example.com' });
+    expect(tunnel.status).toBe(404);
+    const cf = await request(app).post('/api/auth/dev-login').set('Cf-Connecting-Ip', '203.0.113.9').send({ email: 'dev@example.com' });
+    expect(cf.status).toBe(404);
+    const host = await request(app).post('/api/auth/dev-login').set('Host', 'abc.trycloudflare.com').send({ email: 'dev@example.com' });
+    expect(host.status).toBe(404);
+    expect((await request(app).get('/api/auth/config').set('Host', 'abc.trycloudflare.com')).body.devLogin).toBe(false);
+    expect((await request(app).get('/api/auth/config')).body.devLogin).toBe(true);
+  });
 });

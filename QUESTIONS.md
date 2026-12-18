@@ -51,3 +51,8 @@ Questions that came up while building. Nothing here was decided in code: where a
 - **B1. לוח אירועים screen.** A kanban per flow: a column per state, a card per event, drag to move. It uses only existing spec functions (חיפוש אירועים by flow, מעבר מצב), so no new entity or function. Should it be written into the spec's processes tab as a screen?
 - **B2. Dragging back.** A card can be dropped only on a state that has a transition from its current state. Going back without a transition stays the job of "undo last step" on the event page. OK?
 - **B3. End states on the board.** Events in end states are shown in their columns like any other. Hide closed events (or only show recent ones) once there are many?
+
+## Security fixes (2026-12-18)
+
+- **S1. Dev login was not really limited to localhost.** It only checked DEV_LOGIN, so a tunnel to the server would let anyone log in as any user. Fixed: dev login now also requires a loopback connection, a localhost Host header and no forwarding headers (tunnels add them). Nothing to decide; noted for the record.
+- **S2. Unsigned webhooks outside production.** Without META_APP_SECRET the webhook accepts unsigned requests (W5). Set META_APP_SECRET before opening any tunnel.
