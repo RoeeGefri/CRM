@@ -148,3 +148,6 @@ dl.props dd { margin: 0; }
 .composer { display: flex; flex-direction: column; gap: 6px; }
 .linkbox { background: #fffaf0; display: flex; flex-direction: column; gap: 8px; }
 code { background: #f0f2f5; padding: 1px 5px; border-radius: 4px; }
+
+/* React Flow 13 follows the OS dark mode (color-scheme: light dark). The app is light only. */
+:root .react-flow { color-scheme: light; }
