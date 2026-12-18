@@ -7,7 +7,7 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 | Setup (repo, spec, docs) | main | done |
 | 0 Users and login | stage-0-users | done |
 | 1 Customers | stage-1-customers | done |
-| 2 Flows | stage-2-flows | not started |
+| 2 Flows | stage-2-flows | done |
 | 3 Events | stage-3-events | not started |
 | 5 Notifications | stage-5-notifications | not started |
 | 4 Automations (graph editor) | stage-4-automations | not started |
@@ -25,3 +25,7 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 - Table `crm_customer`. Functions: create customer, update customer (duplicate id_number = error), search customers (filters, field + value, all must match).
 - Phones are stored digits-only international and shown local (Q14).
 - Screens: customer list with filters, create, customer page with update.
+
+### Stage 2: flows
+- Tables `crm_flow`, `crm_flow_state`, `crm_flow_transition`. All 9 functions from the spec. Changes are admin only; everyone can read flows.
+- Screens: flow list, flow page with a graph of states and transitions, states, transitions, validity check, activate / deactivate.

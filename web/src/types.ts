@@ -43,3 +43,27 @@ export const CUSTOMER_FIELDS: { key: keyof Customer; label: string; kind: FieldK
   { key: 'zip_code', label: 'מיקוד', kind: 'text' },
   { key: 'notes', label: 'הערות', kind: 'notes' },
 ];
+
+export interface Flow {
+  id: number;
+  name: string;
+  description: string | null;
+  is_active: boolean;
+}
+export interface FlowState {
+  id: number;
+  flow_id: number;
+  name: string;
+  is_start: boolean;
+  is_end: boolean;
+}
+export interface FlowTransition {
+  id: number;
+  flow_id: number;
+  from_state_id: number;
+  to_state_id: number;
+}
+export interface FlowFull extends Flow {
+  states: FlowState[];
+  transitions: FlowTransition[];
+}

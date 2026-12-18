@@ -1,4 +1,6 @@
 import request from 'supertest';
+
+type Agent = ReturnType<typeof request.agent>;
 import { createApp } from '../src/app.js';
 import { pool } from '../src/db.js';
 
@@ -35,4 +37,23 @@ export async function loginAs(email: string) {
 export async function adminAgent() {
   await makeUser('admin@test.com', 1, 'Admin');
   return loginAs('admin@test.com');
+}
+
+// Builds "טיפול בפנייה": פתוחה -> בטיפול -> סגורה, בטיפול -> בהמתנה -> בטיפול
+export async function buildFlow(a: Agent, activate = true) {
+  const flow = (await a.post('/api/flows').send({ name: 'טיפול בפנייה' })).body;
+  const st = async (name: string, extra = {}) =>
+    (await a.post(`/api/flows/${flow.id}/states`).send({ name, ...extra })).body;
+  const open = await st('פתוחה', { is_start: true });
+  const work = await st('בטיפול');
+  const wait = await st('בהמתנה');
+  const closed = await st('סגורה', { is_end: true });
+  const tr = (from: number, to: number) =>
+    a.post(`/api/flows/${flow.id}/transitions`).send({ from_state_id: from, to_state_id: to });
+  await tr(open.id, work.id);
+  await tr(work.id, closed.id);
+  await tr(work.id, wait.id);
+  await tr(wait.id, work.id);
+  if (activate) await a.patch(`/api/flows/${flow.id}`).send({ is_active: true });
+  return { flow, open, work, wait, closed };
 }

@@ -5,6 +5,8 @@ import Login from './pages/Login';
 import Users from './pages/Users';
 import Customers from './pages/Customers';
 import CustomerPage from './pages/CustomerPage';
+import Flows from './pages/Flows';
+import FlowPage from './pages/FlowPage';
 
 export default function App() {
   const { user, isAdmin } = useAuth();
@@ -14,6 +16,8 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         {isAdmin && <Route path="/users" element={<Users />} />}
+        {isAdmin && <Route path="/flows" element={<Flows />} />}
+        {isAdmin && <Route path="/flows/:id" element={<FlowPage />} />}
         <Route path="/customers" element={<Customers />} />
         <Route path="/customers/:id" element={<CustomerPage />} />
         <Route path="/" element={<Navigate to="/customers" replace />} />

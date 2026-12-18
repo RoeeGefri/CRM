@@ -8,6 +8,7 @@ import { requireUser } from './auth/session.js';
 import { authRouter } from './routes/auth.js';
 import { usersRouter } from './routes/users.js';
 import { customersRouter } from './routes/customers.js';
+import { flowsRouter } from './routes/flows.js';
 
 export function createApp() {
   const app = express();
@@ -19,6 +20,7 @@ export function createApp() {
   app.use('/api', requireUser);
   app.use('/api/users', usersRouter);
   app.use('/api/customers', customersRouter);
+  app.use('/api/flows', flowsRouter);
 
   app.use('/api', (_req, _res, next) => next(new AppError(404, 'not_found', 'לא נמצא')));
 

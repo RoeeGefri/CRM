@@ -102,3 +102,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand-soft)
 dl.props { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; margin: 0; }
 dl.props dt { color: var(--muted); }
 dl.props dd { margin: 0; }
+
+.react-flow__controls button { background: #fff; color: #333; padding: 0; border-radius: 0; }
+.react-flow__controls button:hover { background: #f0f0f0; filter: none; }
