@@ -13,14 +13,19 @@ import { eventsRouter } from './routes/events.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { automationsRouter } from './routes/automations.js';
 import { registerAutomationHooks } from './automations/engine.js';
+import { registerWhatsAppAutomations } from './whatsapp/automation.js';
+import { whatsappRouter, whatsappWebhookRouter } from './routes/whatsapp.js';
 
 export function createApp() {
   registerAutomationHooks();
+  registerWhatsAppAutomations();
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  // rawBody is kept for the WhatsApp webhook signature check
+  app.use(express.json({ limit: '1mb', verify: (req, _res, buf) => ((req as any).rawBody = buf) }));
   app.use(cookieParser());
 
   app.use('/api/auth', authRouter);
+  app.use('/api/whatsapp/webhook', whatsappWebhookRouter);
   // Everything below needs a logged-in, active user.
   app.use('/api', requireUser);
   app.use('/api/users', usersRouter);
@@ -29,6 +34,7 @@ export function createApp() {
   app.use('/api/events', eventsRouter);
   app.use('/api/notifications', notificationsRouter);
   app.use('/api/automations', automationsRouter);
+  app.use('/api/whatsapp', whatsappRouter);
 
   app.use('/api', (_req, _res, next) => next(new AppError(404, 'not_found', 'לא נמצא')));
 

@@ -1,6 +1,6 @@
 // The automation engine: starts runs when a trigger fires, and executes their steps.
 // Steps waiting to run are rows in crm_automation_run_step with status 1 (waiting) and scheduled_for.
-// A worker picks due steps from PostgreSQL (FOR UPDATE SKIP LOCKED), so waits survive restarts.
+// A worker picks due steps from PostgreSQL (FOR NO KEY UPDATE SKIP LOCKED), so waits survive restarts.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import nodemailer from 'nodemailer';
 import { one, query, pool, type Db } from '../db.js';
@@ -467,7 +467,7 @@ async function processOne(): Promise<boolean> {
     const step = await one<{ id: number; run_id: number; action_id: number | null }>(
       `SELECT id, run_id, action_id FROM crm_automation_run_step
        WHERE status = 1 AND executed_at IS NULL AND scheduled_for <= now()
-       ORDER BY scheduled_for, id FOR UPDATE SKIP LOCKED LIMIT 1`,
+       ORDER BY scheduled_for, id FOR NO KEY UPDATE SKIP LOCKED LIMIT 1`,
       [],
       client,
     );
@@ -606,6 +606,7 @@ export function startWorker() {
   registerAutomationHooks();
   setInterval(() => kick(), 5_000);
   setInterval(() => checkTimeTriggers().catch((e) => console.error('time triggers', e)), 60_000);
+  setInterval(() => sweepPending().catch((e) => console.error('pending steps', e)), 30_000);
   kick();
 }
 
@@ -626,4 +627,71 @@ export async function runSteps(runId: number) {
      LEFT JOIN crm_automation_action a ON a.id = s.action_id WHERE s.run_id = $1 ORDER BY s.id`,
     [runId],
   );
+}
+
+// ---- steps that finish later (stage 6: WhatsApp delivered, reply received) ----
+
+// Finishes a step that was left pending. ok = done, else failed with error (on_failure decides what's next).
+export async function completePendingStep(
+  stepId: number,
+  outcome: { ok: boolean; error?: string; replyMessageId?: number | null },
+): Promise<boolean> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const step = await one<{ id: number; run_id: number; action_id: number | null; status: number; executed_at: string | null }>(
+      'SELECT * FROM crm_automation_run_step WHERE id = $1 FOR NO KEY UPDATE',
+      [stepId],
+      client,
+    );
+    if (!step || step.status !== STEP.WAITING || !step.executed_at) {
+      await client.query('COMMIT');
+      return false;
+    }
+    const run = (await one<RunRow>('SELECT * FROM crm_automation_run WHERE id = $1 FOR NO KEY UPDATE', [step.run_id], client))!;
+    const action = step.action_id ? await one<Action>('SELECT * FROM crm_automation_action WHERE id = $1', [step.action_id], client) : undefined;
+    if (outcome.replyMessageId !== undefined) {
+      await client.query('UPDATE crm_automation_run_step SET reply_message_id = $2 WHERE id = $1', [stepId, outcome.replyMessageId]);
+    }
+    if (outcome.ok) {
+      await client.query('UPDATE crm_automation_run_step SET status = 2, executed_at = now() WHERE id = $1', [stepId]);
+    } else {
+      await client.query('UPDATE crm_automation_run_step SET status = 3, executed_at = now(), error = $2 WHERE id = $1', [stepId, outcome.error ?? 'נכשל']);
+    }
+    if (run.status !== RUN.SUCCEEDED && run.status !== RUN.FAILED) {
+      if (!action) await finishRun(run.id, RUN.FAILED, 'הפעולה נמחקה מהאוטומציה', client);
+      else {
+        const automation = (await one<Automation>('SELECT * FROM crm_automation WHERE id = $1', [run.automation_id], client))!;
+        if (outcome.ok || action.on_failure === 2) await continueRun(run, action, automation, { next: 'order' }, client);
+        else await finishRun(run.id, RUN.FAILED, `צעד ${action.seq}: ${outcome.error ?? 'נכשל'}`, client);
+      }
+    }
+    await client.query('COMMIT');
+    kick();
+    return true;
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+// What happens when a pending step's time runs out, per action type.
+const pendingTimeouts = new Map<number, (stepId: number) => Promise<void>>();
+export function addPendingTimeout(type: number, fn: (stepId: number) => Promise<void>) {
+  pendingTimeouts.set(type, fn);
+}
+
+export async function sweepPending(): Promise<number> {
+  const due = await query<{ id: number; action_type: number | null }>(
+    `SELECT s.id, a.action_type FROM crm_automation_run_step s LEFT JOIN crm_automation_action a ON a.id = s.action_id
+     WHERE s.status = 1 AND s.executed_at IS NOT NULL AND s.scheduled_for <= now() ORDER BY s.scheduled_for`,
+  );
+  for (const s of due) {
+    const fn = s.action_type ? pendingTimeouts.get(s.action_type) : undefined;
+    if (fn) await fn(s.id);
+    else await completePendingStep(s.id, { ok: false, error: 'תם הזמן' });
+  }
+  return due.length;
 }

@@ -16,8 +16,16 @@ export const config = {
   automationWorker: env.NODE_ENV !== 'test',
   // Time zone for time-based triggers (a birthday starts at local midnight).
   timezone: env.TZ_NAME ?? 'Asia/Jerusalem',
+  // WhatsApp (Meta Cloud API)
+  metaApiVersion: env.META_API_VERSION ?? 'v23.0',
+  metaAppSecret: env.META_APP_SECRET ?? '',
+  // Encrypts secrets saved in the database (the WhatsApp access token).
+  encryptionKey: env.ENCRYPTION_KEY ?? env.SESSION_SECRET ?? 'dev-only-secret-change-me',
 };
 
 if (config.isProduction && config.sessionSecret === 'dev-only-secret-change-me') {
   throw new Error('SESSION_SECRET must be set in production');
+}
+if (config.isProduction && !env.ENCRYPTION_KEY) {
+  throw new Error('ENCRYPTION_KEY must be set in production');
 }

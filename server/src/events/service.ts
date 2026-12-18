@@ -121,7 +121,7 @@ export async function currentState(eventId: number, db: Db = pool): Promise<numb
 }
 
 async function lockEvent(eventId: number, db: Db): Promise<CrmEvent> {
-  const e = await one<CrmEvent>('SELECT * FROM crm_event WHERE id = $1 FOR UPDATE', [eventId], db);
+  const e = await one<CrmEvent>('SELECT * FROM crm_event WHERE id = $1 FOR NO KEY UPDATE', [eventId], db);
   if (!e) throw notFound('אירוע');
   return e;
 }

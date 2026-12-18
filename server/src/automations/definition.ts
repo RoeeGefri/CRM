@@ -5,7 +5,7 @@ import { AppError, badRequest, notFound } from '../errors.js';
 import { CUSTOMER_FIELDS } from '../customers/service.js';
 import { getFlowFull } from '../flows/service.js';
 
-export const TRIGGER = { EVENT_OPENED: 1, EVENT_ENTERED_STATE: 2, CUSTOMER_CREATED: 3, CUSTOMER_FIELD_CHANGED: 4, TIME: 5 } as const;
+export const TRIGGER = { EVENT_OPENED: 1, EVENT_ENTERED_STATE: 2, CUSTOMER_CREATED: 3, CUSTOMER_FIELD_CHANGED: 4, TIME: 5, WHATSAPP_RECEIVED: 6 } as const;
 export const ACTION = {
   UPDATE_CUSTOMER_FIELD: 1,
   MOVE_EVENT: 2,
@@ -19,8 +19,9 @@ export const ACTION = {
   IF: 10,
   ASSIGN_OWNER: 11,
   END: 12,
+  WAIT_FOR_REPLY: 13,
 } as const;
-export const SOURCE = { CUSTOMER_FIELD: 1, EVENT_FIELD: 2, EVENT_STATE: 3, STEP_RESULT: 4, STEP_COUNT: 5 } as const;
+export const SOURCE = { CUSTOMER_FIELD: 1, EVENT_FIELD: 2, EVENT_STATE: 3, STEP_RESULT: 4, STEP_COUNT: 5, REPLY_TEXT: 6, BUTTON: 7, REPLIED: 8 } as const;
 export const OP = { EQ: 1, NE: 2, GT: 3, LT: 4, EMPTY: 5, NOT_EMPTY: 6, CONTAINS: 7, GTE: 8 } as const;
 
 // Action types that can be used in this version. 6 (SMS) is a future task (F1).
@@ -71,6 +72,7 @@ export interface Automation {
   max_steps_per_run: number;
   loop_ack_by_user_id: number | null;
   loop_ack_at: string | null;
+  new_contacts_only: boolean;
 }
 export interface AutomationDef extends Automation {
   conditions: Condition[];
@@ -140,6 +142,7 @@ function cleanCondition(c: any, inAction: boolean, seqs: Set<number>): Condition
     stepSeq = intOrNull(c.step_seq);
     if (stepSeq === null || !seqs.has(stepSeq)) throw badRequest('invalid_condition', 'הצעד בתנאי לא קיים');
   }
+  if (source === SOURCE.REPLIED && !inAction) throw badRequest('invalid_condition', '״האם ענה״ רק בתנאי של פעולת IF');
   const value = operator === OP.EMPTY || operator === OP.NOT_EMPTY ? null : String(c.value ?? '');
   return { source, field_name: field, step_seq: stepSeq, operator, value };
 }
@@ -303,6 +306,7 @@ async function cleanDefinition(input: any): Promise<Omit<AutomationDef, 'id' | '
     offset_unit: offsetUnit,
     condition_logic: logic,
     max_steps_per_run: maxSteps,
+    new_contacts_only: trigger === TRIGGER.WHATSAPP_RECEIVED && input.new_contacts_only === true,
     conditions,
     actions,
   };
@@ -361,9 +365,9 @@ export async function createAutomation(input: any): Promise<AutomationDef> {
   const id = await tx(async (db) => {
     const a = (await one<{ id: number }>(
       `INSERT INTO crm_automation (name, description, is_active, trigger_type, flow_id, state_id, field_name,
-         offset_amount, offset_unit, condition_logic, max_steps_per_run)
-       VALUES ($1,$2,FALSE,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-      [d.name, d.description, d.trigger_type, d.flow_id, d.state_id, d.field_name, d.offset_amount, d.offset_unit, d.condition_logic, d.max_steps_per_run],
+         offset_amount, offset_unit, condition_logic, max_steps_per_run, new_contacts_only)
+       VALUES ($1,$2,FALSE,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+      [d.name, d.description, d.trigger_type, d.flow_id, d.state_id, d.field_name, d.offset_amount, d.offset_unit, d.condition_logic, d.max_steps_per_run, d.new_contacts_only],
       db,
     ))!;
     await writeParts(a.id, d, db);
@@ -424,8 +428,8 @@ export async function saveAutomation(id: number, input: any, userId: number, ack
   await tx(async (db) => {
     await db.query(
       `UPDATE crm_automation SET name=$2, description=$3, trigger_type=$4, flow_id=$5, state_id=$6, field_name=$7,
-         offset_amount=$8, offset_unit=$9, condition_logic=$10, max_steps_per_run=$11 WHERE id = $1`,
-      [id, d.name, d.description, d.trigger_type, d.flow_id, d.state_id, d.field_name, d.offset_amount, d.offset_unit, d.condition_logic, d.max_steps_per_run],
+         offset_amount=$8, offset_unit=$9, condition_logic=$10, max_steps_per_run=$11, new_contacts_only=$12 WHERE id = $1`,
+      [id, d.name, d.description, d.trigger_type, d.flow_id, d.state_id, d.field_name, d.offset_amount, d.offset_unit, d.condition_logic, d.max_steps_per_run, d.new_contacts_only],
     );
     if (ack) await db.query('UPDATE crm_automation SET loop_ack_by_user_id = $2, loop_ack_at = now() WHERE id = $1', [id, userId]);
     await writeParts(id, d, db);
