@@ -45,8 +45,8 @@ function GraphNode({ data }: NodeProps<Node<NodeData>>) {
       {data.subtitle && <div className="gsub">{data.subtitle}</div>}
       {data.kind === 'if' ? (
         <>
-          <Handle type="source" id="then" position={Position.Bottom} style={{ left: '30%', background: '#2e7d32' }} />
-          <Handle type="source" id="else" position={Position.Bottom} style={{ left: '70%', background: '#c62828' }} />
+          <Handle type="source" id="then" position={Position.Bottom} style={{ left: '70%', background: '#2e7d32' }} />
+          <Handle type="source" id="else" position={Position.Bottom} style={{ left: '30%', background: '#c62828' }} />
         </>
       ) : data.kind === 'finish' || data.kind === 'end' ? null : (
         <Handle type="source" id="next" position={Position.Bottom} />
