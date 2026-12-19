@@ -34,7 +34,7 @@ import type { Flow, FlowFull, UserOption } from '../types';
 
 // ---------- graph nodes ----------
 
-type NodeData = { title: string; subtitle?: string; kind: 'trigger' | 'action' | 'if' | 'end' | 'finish'; selected?: boolean };
+type NodeData = { title: string; subtitle?: string; kind: 'trigger' | 'action' | 'if' | 'end' | 'finish'; selected?: boolean; thenLeft?: boolean };
 
 function GraphNode({ data }: NodeProps<Node<NodeData>>) {
   const cls = `gnode ${data.kind}${data.selected ? ' selected' : ''}`;
@@ -45,8 +45,9 @@ function GraphNode({ data }: NodeProps<Node<NodeData>>) {
       {data.subtitle && <div className="gsub">{data.subtitle}</div>}
       {data.kind === 'if' ? (
         <>
-          <Handle type="source" id="then" position={Position.Bottom} style={{ left: '70%', background: '#2e7d32' }} />
-          <Handle type="source" id="else" position={Position.Bottom} style={{ left: '30%', background: '#c62828' }} />
+          {/* "yes" on the side where its target was laid out (right by default, RTL), so the lines don't cross */}
+          <Handle type="source" id="then" position={Position.Bottom} style={{ left: data.thenLeft ? '30%' : '70%', background: '#2e7d32' }} />
+          <Handle type="source" id="else" position={Position.Bottom} style={{ left: data.thenLeft ? '70%' : '30%', background: '#c62828' }} />
         </>
       ) : data.kind === 'finish' || data.kind === 'end' ? null : (
         <Handle type="source" id="next" position={Position.Bottom} />
@@ -206,7 +207,14 @@ export default function AutomationEditor() {
       }
     }
     const laid = layout(nodes, edges).map((n) => (moved.current[n.id] ? { ...n, position: moved.current[n.id] } : n));
-    return { nodes: laid, edges };
+    const xOf = (id: string | undefined) => laid.find((n) => n.id === id)?.position.x;
+    const withSides = laid.map((n) => {
+      if (n.data.kind !== 'if') return n;
+      const tx = xOf(edges.find((e) => e.source === n.id && e.sourceHandle === 'then')?.target);
+      const ex = xOf(edges.find((e) => e.source === n.id && e.sourceHandle === 'else')?.target);
+      return tx !== undefined && ex !== undefined && tx < ex ? { ...n, data: { ...n.data, thenLeft: true } } : n;
+    });
+    return { nodes: withSides, edges };
   }, [def, selected, users, flowCache, flow]);
 
   const onConnect = (c: Connection) => {
