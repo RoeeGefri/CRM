@@ -52,7 +52,7 @@ export default function ConditionsEditor({
                 source,
                 field_name: source === 1 ? 'first_name' : source === 2 ? 'opened_date' : null,
                 step_seq: source === 4 || source === 5 ? steps[0] ?? null : null,
-                value: source === 4 ? 'success' : source === 8 ? 'yes' : '',
+                value: source === 4 ? 'success' : source === 8 || source === 9 ? 'yes' : '',
               });
             }}
           >
@@ -82,7 +82,7 @@ export default function ConditionsEditor({
           )}
           <select value={c.operator} onChange={(e) => set(i, { operator: Number(e.target.value) })}>
             {Object.entries(OPERATORS)
-              .filter(([k]) => (c.source !== 3 && c.source !== 8) || k === '1' || k === '2')
+              .filter(([k]) => (c.source !== 3 && c.source !== 8 && c.source !== 9) || k === '1' || k === '2')
               .map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -104,6 +104,11 @@ export default function ConditionsEditor({
                 <select value={c.value ?? 'yes'} onChange={(e) => set(i, { value: e.target.value })}>
                   <option value="yes">ענה</option>
                   <option value="no">לא ענה</option>
+                </select>
+              ) : c.source === 9 ? (
+                <select value={c.value ?? 'yes'} onChange={(e) => set(i, { value: e.target.value })}>
+                  <option value="yes">יש</option>
+                  <option value="no">אין</option>
                 </select>
               ) : c.source === 4 ? (
                 <select value={c.value ?? ''} onChange={(e) => set(i, { value: e.target.value })}>

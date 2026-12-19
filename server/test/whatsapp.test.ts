@@ -312,4 +312,76 @@ describe('stage 6: WhatsApp', () => {
     await status('echo.1', 'read');
     expect((await pool.query("SELECT status FROM crm_message WHERE external_id = 'echo.1'")).rows[0].status).toBe(4);
   });
+
+  it('action 14 create customer + source 9 has customer: unknown number becomes a customer, then trigger 3 runs', async () => {
+    const a = await adminAgent();
+    await connect(a);
+    const { flow } = await buildFlow(a);
+    await a.post('/api/customers').send({ first_name: 'דני', last_name: 'כהן', phone: '050-1234567' });
+    // action 14 only in trigger 6
+    const bad = await a.post('/api/automations').send({ name: 'x', trigger_type: 3, actions: [{ seq: 1, action_type: 14, params: {} }] });
+    expect(bad.status).toBe(400);
+    const auto = (
+      await a.post('/api/automations').send({
+        name: 'פונה חדש הופך ללקוח',
+        trigger_type: 6,
+        actions: [
+          { seq: 1, action_type: 10, conditions: [{ source: 9, operator: 1, value: 'no' }], then_seq: 2, else_seq: null },
+          { seq: 2, action_type: 14, params: { city: 'תל אביב' } },
+          { seq: 3, action_type: 7, params: { user: 1, text: 'לקוח חדש {customer.first_name} {customer.phone}' } },
+        ],
+      })
+    ).body;
+    expect(auto.actions[1].params).toEqual({ first_name: '{message.name}', last_name: 'וואטסאפ', city: 'תל אביב' });
+    await a.post(`/api/automations/${auto.id}/active`).send({ active: true });
+    const opener = (
+      await a.post('/api/automations').send({
+        name: 'לקוח נוצר פותח אירוע',
+        trigger_type: 3,
+        actions: [{ seq: 1, action_type: 3, params: { flow: flow.id } }],
+      })
+    ).body;
+    await a.post(`/api/automations/${opener.id}/active`).send({ active: true });
+
+    await inbound('972501234567', 'in.1', { type: 'text', text: { body: 'היי' } }); // known: IF says no
+    await processWebhook({
+      entry: [{ changes: [{ value: {
+        contacts: [{ wa_id: '972541112222', profile: { name: 'יוסי' } }],
+        messages: [{ from: '972541112222', id: 'in.2', timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: 'שלום' } }],
+      } }] }],
+    });
+    await inbound('972541113333', 'in.3', { type: 'text', text: { body: 'בלי שם' } }); // no profile name
+    await runAll();
+
+    const made = (await pool.query("SELECT id, first_name, last_name, phone, city FROM crm_customer WHERE phone <> '972501234567' ORDER BY id")).rows;
+    expect(made.map(({ id, ...c }: any) => c)).toEqual([
+      { first_name: 'יוסי', last_name: 'וואטסאפ', phone: '972541112222', city: 'תל אביב' },
+      { first_name: '972541113333', last_name: 'וואטסאפ', phone: '972541113333', city: 'תל אביב' },
+    ]);
+    expect((await pool.query("SELECT customer_id FROM crm_message WHERE external_id = 'in.2'")).rows[0].customer_id).toBe(made[0].id);
+    expect((await pool.query("SELECT contact_name FROM crm_message WHERE external_id = 'in.2'")).rows[0].contact_name).toBe('יוסי');
+    expect((await pool.query('SELECT text FROM crm_notification ORDER BY id')).rows).toEqual([
+      { text: 'לקוח חדש יוסי 972541112222' },
+      { text: 'לקוח חדש 972541113333 972541113333' },
+    ]);
+    // trigger 3 opened an event for each new customer, as a child run
+    expect((await pool.query('SELECT customer_id FROM crm_event ORDER BY id')).rows.map((r: any) => r.customer_id)).toEqual([made[0].id, made[1].id]);
+    expect((await pool.query('SELECT count(*)::int AS n FROM crm_automation_run WHERE parent_run_id IS NOT NULL')).rows[0].n).toBe(2);
+    const runs = (await pool.query('SELECT status, customer_id FROM crm_automation_run WHERE automation_id = $1 ORDER BY id', [auto.id])).rows;
+    expect(runs.map((r: any) => r.status)).toEqual([3, 3, 3]);
+    expect(runs[1].customer_id).toBe(made[0].id);
+  });
+
+  it('action 14 fails when the run already has a customer', async () => {
+    const a = await adminAgent();
+    await connect(a);
+    await a.post('/api/customers').send({ first_name: 'דני', last_name: 'כהן', phone: '050-1234567' });
+    const auto = (await a.post('/api/automations').send({ name: 'x', trigger_type: 6, actions: [{ seq: 1, action_type: 14 }] })).body;
+    await a.post(`/api/automations/${auto.id}/active`).send({ active: true });
+    await inbound('972501234567', 'in.1', { type: 'text', text: { body: 'היי' } });
+    await runAll();
+    const run = (await pool.query('SELECT status, error FROM crm_automation_run')).rows[0];
+    expect(run).toEqual({ status: 4, error: 'צעד 1: לריצה כבר יש לקוח' });
+    expect((await pool.query('SELECT count(*)::int AS n FROM crm_customer')).rows[0].n).toBe(1);
+  });
 });

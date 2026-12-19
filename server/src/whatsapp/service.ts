@@ -29,6 +29,7 @@ export interface Message {
   error: string | null;
   sent_by_user_id: number | null;
   run_step_id: number | null;
+  contact_name: string | null;
   created_at: string;
   status_at: string;
 }
@@ -249,7 +250,8 @@ export async function processWebhook(body: any): Promise<void> {
       const v = change?.value ?? {};
       for (const m of v.messages ?? []) {
         try {
-          await receiveMessage(m);
+          const contact = (v.contacts ?? []).find((c: any) => c?.wa_id === m?.from) ?? v.contacts?.[0];
+          await receiveMessage(m, contact?.profile?.name ?? null);
         } catch (e) {
           console.error('whatsapp inbound', e);
         }
@@ -316,7 +318,7 @@ function messageContent(m: any): { kind: number; body: string | null; mediaUrl: 
 }
 
 // קליטת הודעה נכנסת
-export async function receiveMessage(m: any): Promise<Message | null> {
+export async function receiveMessage(m: any, contactName: string | null = null): Promise<Message | null> {
   if (!m?.id || !m?.from) return null;
   if (await one('SELECT 1 FROM crm_message WHERE external_id = $1', [m.id])) return null; // duplicate delivery from Meta
   const phone = normalizePhone(`+${m.from}`);
@@ -327,10 +329,10 @@ export async function receiveMessage(m: any): Promise<Message | null> {
     : null;
   const ts = m.timestamp ? new Date(Number(m.timestamp) * 1000) : new Date();
   const msg = await one<Message>(
-    `INSERT INTO crm_message (customer_id, direction, phone, kind, body, media_url, button_payload, reply_to_message_id, external_id, status, created_at, status_at)
-     VALUES ($1, 1, $2, $3, $4, $5, $6, $7, $8, 6, $9, $9)
+    `INSERT INTO crm_message (customer_id, direction, phone, kind, body, media_url, button_payload, reply_to_message_id, external_id, status, created_at, status_at, contact_name)
+     VALUES ($1, 1, $2, $3, $4, $5, $6, $7, $8, 6, $9, $9, $10)
      ON CONFLICT (external_id) DO NOTHING RETURNING *`,
-    [customerId, phone, kind, body, mediaUrl, button, replyTo, m.id, ts],
+    [customerId, phone, kind, body, mediaUrl, button, replyTo, m.id, ts, contactName?.trim() || null],
   );
   if (!msg) return null;
   for (const l of inboundListeners) await l(msg);

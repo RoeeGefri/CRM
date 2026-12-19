@@ -20,15 +20,16 @@ export const ACTION = {
   ASSIGN_OWNER: 11,
   END: 12,
   WAIT_FOR_REPLY: 13,
+  CREATE_CUSTOMER: 14,
 } as const;
-export const SOURCE = { CUSTOMER_FIELD: 1, EVENT_FIELD: 2, EVENT_STATE: 3, STEP_RESULT: 4, STEP_COUNT: 5, REPLY_TEXT: 6, BUTTON: 7, REPLIED: 8 } as const;
+export const SOURCE = { CUSTOMER_FIELD: 1, EVENT_FIELD: 2, EVENT_STATE: 3, STEP_RESULT: 4, STEP_COUNT: 5, REPLY_TEXT: 6, BUTTON: 7, REPLIED: 8, HAS_CUSTOMER: 9 } as const;
 export const OP = { EQ: 1, NE: 2, GT: 3, LT: 4, EMPTY: 5, NOT_EMPTY: 6, CONTAINS: 7, GTE: 8 } as const;
 
 // Action types that can be used in this version. 6 (SMS) is a future task (F1).
 // 5 (WhatsApp) is added in stage 6.
 export const ENABLED_ACTIONS = new Set<number>([1, 2, 3, 4, 7, 8, 9, 10, 11, 12]);
 export const ENABLED_TRIGGERS = new Set<number>([1, 2, 3, 4, 5]);
-export const ENABLED_SOURCES = new Set<number>([1, 2, 3, 4, 5]);
+export const ENABLED_SOURCES = new Set<number>([1, 2, 3, 4, 5, SOURCE.HAS_CUSTOMER]);
 
 // Fields a condition (source 1) or trigger 4 can look at.
 export const CUSTOMER_CONDITION_FIELDS = ['id', ...CUSTOMER_FIELDS, 'created_at', 'updated_at'];
@@ -324,6 +325,7 @@ export async function findLoops(candidate: { id: number; name: string } & Pick<A
     for (const act of from.actions) {
       const p = act.params ?? {};
       if (act.action_type === ACTION.UPDATE_CUSTOMER_FIELD && to.trigger_type === TRIGGER.CUSTOMER_FIELD_CHANGED && p.field === to.field_name) return true;
+      if (act.action_type === ACTION.CREATE_CUSTOMER && to.trigger_type === TRIGGER.CUSTOMER_CREATED) return true;
       if (act.action_type === ACTION.MOVE_EVENT && to.trigger_type === TRIGGER.EVENT_ENTERED_STATE && p.to_state === to.state_id) return true;
       if (act.action_type === ACTION.OPEN_EVENT) {
         if (to.trigger_type === TRIGGER.EVENT_OPENED && p.flow === to.flow_id) return true;

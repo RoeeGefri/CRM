@@ -22,7 +22,8 @@ import {
   setExtraLoader,
   STEP,
 } from '../automations/engine.js';
-import { onInbound, onStatus, sendMessage, STATUS } from './service.js';
+import { CUSTOMER_FIELDS } from '../customers/service.js';
+import { linkConversation, onInbound, onStatus, sendMessage, STATUS } from './service.js';
 
 const UNIT_MS: Record<string, number> = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
 const DELIVERY_TIMEOUT_MS = 24 * 3_600_000;
@@ -34,9 +35,10 @@ export function registerWhatsAppAutomations() {
   ENABLED_TRIGGERS.add(TRIGGER.WHATSAPP_RECEIVED);
   ENABLED_ACTIONS.add(ACTION.WHATSAPP);
   ENABLED_ACTIONS.add(ACTION.WAIT_FOR_REPLY);
+  ENABLED_ACTIONS.add(ACTION.CREATE_CUSTOMER);
   for (const s of [SOURCE.REPLY_TEXT, SOURCE.BUTTON, SOURCE.REPLIED]) ENABLED_SOURCES.add(s);
 
-  setExtraActionParams((type, p) => {
+  setExtraActionParams((type, p, a) => {
     const need = (cond: unknown, msg: string) => {
       if (!cond) throw badRequest('invalid_params', msg);
     };
@@ -69,7 +71,30 @@ export function registerWhatsAppAutomations() {
       need(['minutes', 'hours', 'days'].includes(p.unit), 'המתנה לתשובה: יחידה לא תקינה');
       return { amount, unit: p.unit };
     }
+    if (type === ACTION.CREATE_CUSTOMER) {
+      need(a.trigger_type === TRIGGER.WHATSAPP_RECEIVED, 'יצירת לקוח רק בטריגר 6 (הודעת וואטסאפ התקבלה)');
+      const out: Record<string, string> = { first_name: '{message.name}', last_name: 'וואטסאפ' };
+      for (const f of CUSTOMER_FIELDS) {
+        if (f === 'phone') continue; // always the phone of the message
+        if (p[f] !== undefined && p[f] !== null && String(p[f]).trim() !== '') out[f] = String(p[f]);
+      }
+      return out;
+    }
     throw badRequest('invalid_action', 'סוג פעולה לא זמין');
+  });
+
+  // action 14: create a customer from the message that fired the run. It becomes the run's customer.
+  addActionExecutor(ACTION.CREATE_CUSTOMER, async (action, ctx) => {
+    if (ctx.customer) throw new Error('לריצה כבר יש לקוח');
+    const id = ctx.extra?.messageId;
+    const msg = id ? await one<{ phone: string }>('SELECT phone FROM crm_message WHERE id = $1', [id]) : undefined;
+    if (!msg) throw new Error('אין הודעה בריצה');
+    const values: Record<string, string> = {};
+    for (const [k, v] of Object.entries(action.params ?? {})) values[k] = (await renderText(String(v), ctx)).trim();
+    if (!values.first_name) values.first_name = msg.phone;
+    if (!values.last_name) values.last_name = 'וואטסאפ';
+    const { customer_id } = await linkConversation(msg.phone, { customer: values });
+    return { customerId: customer_id };
   });
 
   // action 5: send. The step succeeds when the message is delivered, not just sent.
@@ -137,9 +162,10 @@ export function registerWhatsAppAutomations() {
   // after a restart: the message that fired a trigger-6 run = the last inbound message of the customer before the run
   setExtraLoader(async (run) => {
     const a = await one<{ trigger_type: number }>('SELECT trigger_type FROM crm_automation WHERE id = $1', [run.automation_id]);
-    if (a?.trigger_type !== TRIGGER.WHATSAPP_RECEIVED || !run.customer_id) return undefined;
+    if (a?.trigger_type !== TRIGGER.WHATSAPP_RECEIVED) return undefined;
+    // a run with no customer (unknown number): the last unassigned inbound message before the run
     const m = await one<{ id: number }>(
-      `SELECT id FROM crm_message WHERE customer_id = $1 AND direction = 1
+      `SELECT id FROM crm_message WHERE customer_id IS NOT DISTINCT FROM $1 AND direction = 1
        AND created_at <= (SELECT started_at FROM crm_automation_run WHERE id = $2) ORDER BY created_at DESC, id DESC LIMIT 1`,
       [run.customer_id, run.id],
     );

@@ -57,3 +57,8 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 
 ### WhatsApp: messages sent from the phone (2026-12-18)
 - Coexistence echoes (`smb_message_echoes`) are saved as outgoing messages and shown as "📱 מהטלפון" in the conversation. Spec: new function in process 6, Q15 (history import) open.
+
+## 2026-12-19: create customer from WhatsApp (roee approved)
+- Action 14 "יצירת לקוח" (trigger 6 only): customer from the triggering message (phone; first name = WhatsApp profile name, else the phone; last name default "וואטסאפ"; optional other fields), links the number's unassigned messages, becomes the run's customer, fires trigger 3 as a child run. Fails if the run already has a customer.
+- Condition source 9 "יש לקוח" (yes/no), in trigger conditions and IF.
+- crm_message.contact_name (profile name from the webhook contacts). Variables {message.phone} {message.name} {message.body}. Migration 008.

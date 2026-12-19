@@ -62,7 +62,10 @@ export const ACTIONS: Record<number, string> = {
   11: 'שיוך אחראי',
   12: 'סיום',
   13: 'המתנה לתשובה',
+  14: 'יצירת לקוח',
 };
+// Types that work only in trigger 6 (WhatsApp message received).
+export const WHATSAPP_ONLY_ACTIONS = new Set([14]);
 // Types that need an event in the run (triggers 1, 2).
 export const EVENT_ONLY_ACTIONS = new Set([2, 11]);
 
@@ -75,6 +78,7 @@ export const SOURCES: Record<number, string> = {
   6: 'טקסט התשובה',
   7: 'הכפתור שנלחץ',
   8: 'האם ענה',
+  9: 'יש לקוח',
 };
 
 export const OPERATORS: Record<number, string> = {
@@ -142,10 +146,12 @@ export function defaultParams(type: number): Record<string, any> | null {
       return { to: '{customer.phone}', kind: 'text', text: '' };
     case 13:
       return { amount: 1, unit: 'days' };
+    case 14:
+      return { first_name: '{message.name}', last_name: 'וואטסאפ' };
     default:
       return null;
   }
 }
 
 export const VARIABLES_HINT =
-  'משתנים: {customer.first_name} {customer.last_name} {customer.phone} {customer.email} ... {event.flow} {event.state} {owner.full_name}';
+  'משתנים: {customer.first_name} {customer.last_name} {customer.phone} {customer.email} ... {event.flow} {event.state} {owner.full_name}. בטריגר וואטסאפ: {message.phone} {message.name} {message.body}';

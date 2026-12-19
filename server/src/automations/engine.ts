@@ -204,6 +204,8 @@ async function conditionValue(c: Condition, ctx: RunContext): Promise<unknown> {
     case SOURCE.EVENT_STATE:
       if (!ctx.event) throw new Error('אין אירוע בריצה');
       return ctx.event.current_state_id;
+    case SOURCE.HAS_CUSTOMER:
+      return ctx.customer ? 'yes' : 'no';
     case SOURCE.STEP_RESULT: {
       // the latest execution of that step in this run: success / failed
       const r = await one<{ status: number }>(
@@ -247,6 +249,11 @@ export async function evalConditions(conds: Condition[], logic: number | null, c
 
 export async function renderText(text: string, ctx: RunContext): Promise<string> {
   const owner = ctx.event?.owner_user_id ? await getUser(ctx.event.owner_user_id) : undefined;
+  // the WhatsApp message that fired trigger 6: {message.phone} {message.name} {message.body}
+  const message =
+    text.includes('{message.') && ctx.extra?.messageId
+      ? await one<{ phone: string; contact_name: string | null; body: string | null }>('SELECT phone, contact_name, body FROM crm_message WHERE id = $1', [ctx.extra.messageId])
+      : undefined;
   return text.replace(/\{(\w+)\.(\w+)\}/g, (_m, obj: string, field: string) => {
     let v: unknown = '';
     if (obj === 'customer' && ctx.customer) v = (ctx.customer as any)[field];
@@ -254,6 +261,7 @@ export async function renderText(text: string, ctx: RunContext): Promise<string>
       v = field === 'flow' ? ctx.event.flow_name : field === 'state' ? ctx.event.current_state_name : (ctx.event as any)[field];
     } else if (obj === 'owner' && owner) v = (owner as any)[field];
     else if (obj === 'reply' && ctx.extra?.reply) v = ctx.extra.reply[field];
+    else if (obj === 'message' && message) v = field === 'name' ? message.contact_name : (message as any)[field];
     return asText(v);
   });
 }
@@ -278,6 +286,8 @@ export interface StepResult {
   end?: { status: number; error: string | null };
   // the step is not finished yet (e.g. waiting for a WhatsApp "delivered" or a reply); something else finishes it later
   pending?: { until?: Date };
+  // the step made a customer for the run (action 14); later steps work on it
+  customerId?: number;
 }
 
 export type ActionExecutor = (action: Action, ctx: RunContext, stepId: number) => Promise<StepResult>;
@@ -532,6 +542,10 @@ async function executeStep(step: { id: number; run_id: number; action_id: number
     step.id,
     result.conditionResult ?? null,
   ]);
+  if (result.customerId) {
+    await db.query('UPDATE crm_automation_run SET customer_id = $2 WHERE id = $1', [run.id, result.customerId]);
+    run.customer_id = result.customerId;
+  }
   await continueRun(run, action, automation, result, db);
 }
 

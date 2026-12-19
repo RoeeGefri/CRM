@@ -24,6 +24,7 @@ import {
   CUSTOMER_DATE_FIELDS,
   CUSTOMER_FIELD_OPTIONS,
   EVENT_ONLY_ACTIONS,
+  WHATSAPP_ONLY_ACTIONS,
   TRIGGERS,
   defaultParams,
   type Action,
@@ -320,7 +321,9 @@ export default function AutomationEditor() {
   if (!def) return error ? <ErrorBox error={error} /> : <div className="loading">טוען…</div>;
   const sel = selected === 'trigger' ? null : def.actions.find((a) => a.seq === selected) ?? null;
   const seqs = sorted(def.actions).map((a) => a.seq);
-  const availableActions = Object.entries(ACTIONS).filter(([k]) => isEventTrigger || !EVENT_ONLY_ACTIONS.has(Number(k)));
+  const availableActions = Object.entries(ACTIONS).filter(
+    ([k]) => (isEventTrigger || !EVENT_ONLY_ACTIONS.has(Number(k))) && (def.trigger_type === 6 || !WHATSAPP_ONLY_ACTIONS.has(Number(k))),
+  );
 
   return (
     <div className="editor">
@@ -413,7 +416,7 @@ export default function AutomationEditor() {
                       conditions={sel.conditions}
                       logic={sel.condition_logic ?? 1}
                       onChange={(conditions, logic) => updateAction(sel.seq, { conditions, condition_logic: logic })}
-                      sources={isEventTrigger ? [1, 2, 3, 4, 5, 6, 7, 8] : [1, 4, 5, 6, 7, 8]}
+                      sources={isEventTrigger ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : [1, 4, 5, 6, 7, 8, 9]}
                       flow={flow}
                       steps={seqs}
                     />
@@ -571,7 +574,7 @@ function TriggerPanel({
               field_name: t === 4 ? 'notes' : t === 5 ? 'birth_date' : null,
               offset_amount: t === 5 ? 0 : null,
               offset_unit: t === 5 ? 2 : null,
-              conditions: t === 1 || t === 2 ? def.conditions : def.conditions.filter((c) => c.source === 1),
+              conditions: t === 1 || t === 2 ? def.conditions : def.conditions.filter((c) => c.source === 1 || c.source === 9),
               new_contacts_only: t === 6 ? def.new_contacts_only : false,
             });
           }}
@@ -651,7 +654,7 @@ function TriggerPanel({
           conditions={def.conditions}
           logic={def.condition_logic}
           onChange={(conditions, logic) => set({ conditions, condition_logic: logic })}
-          sources={isEventTrigger ? [1, 2, 3] : def.trigger_type === 6 ? [1, 6, 7] : [1]}
+          sources={isEventTrigger ? [1, 2, 3, 9] : def.trigger_type === 6 ? [1, 6, 7, 9] : [1, 9]}
           flow={flow}
           steps={[]}
         />
