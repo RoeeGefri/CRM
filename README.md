@@ -19,6 +19,7 @@ cp .env.example .env          # Windows: copy .env.example .env
 
 - Docker: `docker compose up -d` (creates the `crm` and `crm_test` databases, user `postgres`, password `postgres`).
 - Installed PostgreSQL: create two databases, `crm` and `crm_test`, and put the right user and password in `DATABASE_URL` and `TEST_DATABASE_URL` in `.env`.
+- A shared database (e.g. Supabase): set `DATABASE_URL` to its connection string (on Supabase the **Session pooler**, port 5432) and `DB_SCHEMA=crm`. All CRM tables are created and used only inside the `crm` schema; nothing else in that database is read or changed. Tests always use `TEST_DATABASE_URL` without a schema.
 
 **First admin** (runs once; creates the tables too):
 

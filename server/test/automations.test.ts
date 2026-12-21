@@ -275,7 +275,10 @@ describe('stage 4: automations', () => {
     });
     // tomorrow (local) is the birthday -> starts 1 hour before midnight, not yet
     const { rows } = await pool.query(
-      "SELECT (now() AT TIME ZONE 'Asia/Jerusalem')::date AS today, ((now() AT TIME ZONE 'Asia/Jerusalem')::date + 2) AS later",
+      // The occurrence is birthday 00:00 local minus 1 hour; it is due during the day that follows it.
+      // From 23:00 local that is tomorrow's birthday, before that today's (so the test passes at any hour).
+      `SELECT (now() AT TIME ZONE 'Asia/Jerusalem')::date + (extract(hour FROM now() AT TIME ZONE 'Asia/Jerusalem') >= 23)::int AS today,
+              ((now() AT TIME ZONE 'Asia/Jerusalem')::date + 3) AS later`,
     );
     const today = new Date(rows[0].today);
     const later = new Date(rows[0].later);

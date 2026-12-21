@@ -8,6 +8,9 @@ export const config = {
     env.NODE_ENV === 'test'
       ? env.TEST_DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/crm_test'
       : env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/crm',
+  // Optional: keep all CRM tables in their own schema (e.g. "crm" on a shared Supabase database,
+  // so the tables are not exposed by Supabase's public API and never mix with other tables).
+  dbSchema: env.NODE_ENV === 'test' ? '' : (env.DB_SCHEMA ?? '').trim(),
   sessionSecret: env.SESSION_SECRET ?? 'dev-only-secret-change-me',
   googleClientId: env.GOOGLE_CLIENT_ID ?? '',
   // Dev login: localhost only. Never active in production, even if the flag is set.
@@ -23,6 +26,9 @@ export const config = {
   encryptionKey: env.ENCRYPTION_KEY ?? env.SESSION_SECRET ?? 'dev-only-secret-change-me',
 };
 
+if (config.dbSchema && !/^[a-z_][a-z0-9_]*$/.test(config.dbSchema)) {
+  throw new Error('DB_SCHEMA must be a plain lowercase name, e.g. crm');
+}
 if (config.isProduction && config.sessionSecret === 'dev-only-secret-change-me') {
   throw new Error('SESSION_SECRET must be set in production');
 }

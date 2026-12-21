@@ -8,6 +8,13 @@ pg.types.setTypeParser(20, (v) => Number(v));
 
 export const pool = new pg.Pool({ connectionString: config.databaseUrl });
 
+// DB_SCHEMA: every connection works inside that schema (tables are created and read there).
+if (config.dbSchema) {
+  pool.on('connect', (client) => {
+    client.query(`SET search_path TO "${config.dbSchema}", public`).catch(() => {});
+  });
+}
+
 export type Db = pg.Pool | pg.PoolClient;
 
 export async function query<T extends pg.QueryResultRow = any>(
