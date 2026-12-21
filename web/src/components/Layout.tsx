@@ -22,7 +22,8 @@ export default function Layout() {
         <div className="brand">CRM</div>
         <nav>
           <Bell />
-          {NAV.filter((n) => !n.admin || isAdmin).map((n) => (
+          {/* Partners (Digital Frame) are managed in the business system, so no users screen */}
+          {NAV.filter((n) => (!n.admin || isAdmin) && !(n.to === '/users' && user?.partner_id)).map((n) => (
             <NavLink key={n.to} to={n.to}>
               {n.label}
             </NavLink>

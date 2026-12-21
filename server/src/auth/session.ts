@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
 import { AppError, forbidden } from '../errors.js';
 import { getUser, ROLE_ADMIN, type User } from '../users/service.js';
+import { syncPartners } from '../users/partners.js';
 
 // The login is a signed cookie holding the user id. No session table: the spec has none.
 const COOKIE = 'crm_session';
@@ -41,6 +42,8 @@ export async function requireUser(req: Request, res: Response, next: NextFunctio
   } catch {
     uid = undefined;
   }
+  // Digital Frame: a partner deactivated in the business system is kicked out within a minute.
+  if (uid && config.authProvider === 'supabase') await syncPartners(60_000);
   const user = uid ? await getUser(uid) : undefined;
   if (!user || !user.is_active) {
     endSession(res);

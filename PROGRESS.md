@@ -62,3 +62,7 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 - Action 14 "יצירת לקוח" (trigger 6 only): customer from the triggering message (phone; first name = WhatsApp profile name, else the phone; last name default "וואטסאפ"; optional other fields), links the number's unassigned messages, becomes the run's customer, fires trigger 3 as a child run. Fails if the run already has a customer.
 - Condition source 9 "יש לקוח" (yes/no), in trigger conditions and IF.
 - crm_message.contact_name (profile name from the webhook contacts). Variables {message.phone} {message.name} {message.body}. Migration 008.
+
+## 2026-12-21: Digital Frame installation (roee)
+- DB_SCHEMA=crm: all CRM tables in their own schema on Tal's Supabase; his tables are never changed. Fresh data there.
+- AUTH_PROVIDER=supabase: users = public.partners (read only), Google login through his Supabase Auth, crm_user.partner_id mirror (migration 009), all partners admins, users screen hidden.

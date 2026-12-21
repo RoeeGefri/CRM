@@ -3,6 +3,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { config } from '../config.js';
 import { AppError, badRequest } from '../errors.js';
 import { devLogin, googleLogin } from '../users/service.js';
+import { supabaseLogin } from '../users/partners.js';
 import { endSession, requireUser, startSession } from '../auth/session.js';
 
 export const authRouter = Router();
@@ -22,12 +23,27 @@ const devLoginAllowed = (req: Request) => config.devLogin && isLocalRequest(req)
 
 // What the login screen needs to know.
 authRouter.get('/config', (req, res) => {
-  res.json({ googleClientId: config.googleClientId || null, devLogin: devLoginAllowed(req) });
+  const supabase = config.authProvider === 'supabase';
+  res.json({
+    googleClientId: supabase ? null : config.googleClientId || null,
+    supabase: supabase ? { url: config.supabaseUrl, anonKey: config.supabaseAnonKey } : null,
+    devLogin: devLoginAllowed(req),
+  });
+});
+
+// כניסה דרך Supabase (Digital Frame): the access token from the business system's Google login.
+authRouter.post('/supabase', async (req, res) => {
+  if (config.authProvider !== 'supabase') throw new AppError(404, 'not_found', 'לא נמצא');
+  const token = req.body?.access_token;
+  if (typeof token !== 'string' || !token) throw badRequest('missing_token', 'חסר אסימון כניסה');
+  const user = await supabaseLogin(token);
+  startSession(res, user);
+  res.json(user);
 });
 
 // כניסה עם גוגל: the browser sends the Google ID token; we verify it and take email + sub.
 authRouter.post('/google', async (req, res) => {
-  if (!config.googleClientId) throw new AppError(500, 'google_not_configured', 'כניסה עם גוגל לא מוגדרת');
+  if (!config.googleClientId || config.authProvider === 'supabase') throw new AppError(500, 'google_not_configured', 'כניסה עם גוגל לא מוגדרת');
   const credential = req.body?.credential;
   if (typeof credential !== 'string') throw badRequest('missing_credential', 'חסר אסימון גוגל');
   let payload;

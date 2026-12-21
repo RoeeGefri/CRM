@@ -1,4 +1,5 @@
 import { query, one, type Db, pool } from '../db.js';
+import { config } from '../config.js';
 import { AppError, badRequest, notFound } from '../errors.js';
 
 export const ROLE_ADMIN = 1;
@@ -13,7 +14,11 @@ export interface User {
   is_active: boolean;
   last_login_at: string | null;
   created_at: string;
+  partner_id?: string | null;
 }
+
+// AUTH_PROVIDER=supabase: users are the partners of the business system and are managed there.
+const managedOutside = () => new AppError(409, 'users_managed_outside', 'המשתמשים מנוהלים במערכת הניהול (השותפים)');
 
 const noLogin = () => new AppError(401, 'login_not_allowed', 'אין הרשאת כניסה');
 
@@ -40,6 +45,10 @@ export async function googleLogin(email: string, googleSub: string): Promise<Use
 
 // Dev login (localhost only, approved by roee): same checks as Google login, by email only.
 export async function devLogin(email: string): Promise<User> {
+  if (config.authProvider === 'supabase') {
+    const { syncPartners } = await import('./partners.js');
+    await syncPartners();
+  }
   const user = await one<User>('SELECT * FROM crm_user WHERE email = $1', [normEmail(email)]);
   if (!user || !user.is_active) throw noLogin();
   return (await one<User>('UPDATE crm_user SET last_login_at = now() WHERE id = $1 RETURNING *', [user.id]))!;
@@ -75,6 +84,7 @@ async function insertUser(fullName: unknown, email: unknown, role: number): Prom
 
 // הוספת משתמש (admin only; the route checks the role).
 export async function addUser(input: { full_name: unknown; email: unknown; role: unknown }): Promise<User> {
+  if (config.authProvider === 'supabase') throw managedOutside();
   return insertUser(input.full_name, input.email, checkRole(input.role));
 }
 
@@ -84,6 +94,7 @@ export async function updateUser(
   id: number,
   changes: { full_name?: unknown; role?: unknown; is_active?: unknown },
 ): Promise<User> {
+  if (config.authProvider === 'supabase') throw managedOutside();
   const user = await getUser(id);
   if (!user) throw notFound('משתמש');
   const fullName = changes.full_name === undefined ? user.full_name : checkName(changes.full_name);
@@ -116,5 +127,9 @@ export async function createFirstAdmin(fullName: string, email: string): Promise
 }
 
 export async function activeUserOptions(): Promise<{ id: number; full_name: string }[]> {
+  if (config.authProvider === 'supabase') {
+    const { syncPartners } = await import('./partners.js');
+    await syncPartners(60_000);
+  }
   return query('SELECT id, full_name FROM crm_user WHERE is_active ORDER BY full_name, id');
 }

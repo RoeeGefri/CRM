@@ -13,6 +13,11 @@ export const config = {
   dbSchema: env.NODE_ENV === 'test' ? '' : (env.DB_SCHEMA ?? '').trim(),
   sessionSecret: env.SESSION_SECRET ?? 'dev-only-secret-change-me',
   googleClientId: env.GOOGLE_CLIENT_ID ?? '',
+  // 'google' (own users, Google login) or 'supabase' (Digital Frame: users = public.partners,
+  // login through that system's Supabase Auth). SUPABASE_ANON_KEY is the public (anon) key.
+  authProvider: (env.AUTH_PROVIDER ?? 'google').trim() === 'supabase' ? 'supabase' : 'google',
+  supabaseUrl: (env.SUPABASE_URL ?? '').replace(/\/+$/, ''),
+  supabaseAnonKey: env.SUPABASE_ANON_KEY ?? '',
   // Dev login: localhost only. Never active in production, even if the flag is set.
   devLogin: env.DEV_LOGIN === 'true' && env.NODE_ENV !== 'production',
   // The automation worker runs in the server; tests drive it by hand.

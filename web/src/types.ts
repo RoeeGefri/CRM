@@ -6,6 +6,7 @@ export interface User {
   is_active: boolean;
   last_login_at: string | null;
   created_at: string;
+  partner_id?: string | null; // Digital Frame: the partner in the business system
 }
 
 export const ROLE_LABEL: Record<number, string> = { 1: 'מנהל', 2: 'משתמש' };
