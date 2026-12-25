@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
+import NewReminder from '../components/NewReminder';
 import { ErrorBox, PageHead } from '../components/ui';
 import { fmtDate } from '../format';
 import type { EventRow, Flow, FlowFull, FlowState } from '../types';
@@ -45,6 +46,7 @@ export default function Board() {
   const [dragging, setDragging] = useState<EventRow | null>(null);
   const [over, setOver] = useState<number | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
+  const [remind, setRemind] = useState<EventRow | null>(null);
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
@@ -134,6 +136,10 @@ export default function Board() {
         </button>
       </PageHead>
       <ErrorBox error={error} />
+      <NewReminder
+        links={remind && { customer: { id: remind.customer_id, name: remind.customer_name }, eventId: remind.id }}
+        onClose={() => setRemind(null)}
+      />
       {!flows.length && <div className="muted">אין סדרות עדיין.</div>}
       {flow && <p className="small muted" style={{ marginTop: 0 }}>גוררים כרטיס לעמודה אחרת כדי להעביר את האירוע. רק מצבים שיש אליהם מעבר מהמצב הנוכחי מקבלים אותו.</p>}
       {flow && (
@@ -188,7 +194,20 @@ export default function Board() {
                         <Link to={`/customers/${e.customer_id}`} onClick={(ev) => ev.stopPropagation()}>
                           {e.customer_name}
                         </Link>
-                        <span className="muted small">#{e.id}</span>
+                        <span className="board-card-side">
+                          <span className="muted small">#{e.id}</span>
+                          <button
+                            className="ghost"
+                            title="תזכורת חדשה"
+                            aria-label={`תזכורת חדשה: ${e.customer_name}`}
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              setRemind(e);
+                            }}
+                          >
+                            ⏰
+                          </button>
+                        </span>
                       </div>
                       <div className="board-card-meta">
                         <span>נפתח {fmtDate(e.opened_date)}</span>

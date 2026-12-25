@@ -78,6 +78,7 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 ### Stage 7: reminders
 - Table `crm_reminder`, `crm_notification.reminder_id` (migration 010). Functions: add, update, cancel, my reminders, fire due reminders (every minute; on Vercel inside `POST /api/worker/tick`).
 - Screens: תזכורות (menu), "התזכורות שלי" on the customer page and the event page. A click on a plain reminder's notification opens the reminder.
+- "⏰ תזכורת חדשה" at the top of the customer page and the event page, and ⏰ on every card of the board, with the customer / event already filled (roee, 2026-12-25).
 
 ### Stage 9: leads
 - Table `crm_lead`, `crm_automation.lead_form_type / lead_source`, `crm_automation_run.lead_id`, `crm_integration` kinds 1 to 4 + `account_id` (migration 011).

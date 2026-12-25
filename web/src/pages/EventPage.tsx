@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
 import FlowGraph from '../components/FlowGraph';
+import NewReminder from '../components/NewReminder';
 import ReminderList from '../components/ReminderList';
 import { ErrorBox, PageHead } from '../components/ui';
 import { fmtDate, fmtDateTime } from '../format';
@@ -17,6 +18,8 @@ export default function EventPage() {
   const [history, setHistory] = useState<HistoryRow[]>([]);
   const [users, setUsers] = useState<UserOption[]>([]);
   const [error, setError] = useState<unknown>(null);
+  const [reminding, setReminding] = useState(false);
+  const [remindersKey, setRemindersKey] = useState(0); // changes after adding one, so the list below reloads
 
   async function load() {
     try {
@@ -44,6 +47,7 @@ export default function EventPage() {
   }
 
   if (!ev) return error ? <ErrorBox error={error} /> : <div className="loading">טוען…</div>;
+  const links = { customer: { id: ev.customer_id, name: ev.customer_name }, eventId: ev.id };
   const canUndo = history.filter((h) => !h.is_canceled).length > 1;
 
   return (
@@ -53,7 +57,11 @@ export default function EventPage() {
       </div>
       <PageHead title={`${ev.flow_name} · ${ev.customer_name}`}>
         <span className={`badge ${ev.current_state_is_end ? 'gray' : ''}`}>{ev.current_state_name}</span>
+        <button className="secondary" onClick={() => setReminding(true)}>
+          ⏰ תזכורת חדשה
+        </button>
       </PageHead>
+      <NewReminder links={reminding ? links : null} onClose={() => setReminding(false)} onSaved={() => setRemindersKey((k) => k + 1)} />
       <ErrorBox error={error} />
 
       <div className="cards">
@@ -121,7 +129,7 @@ export default function EventPage() {
       )}
 
       <div className="section">
-        <ReminderList heading={<h3>התזכורות שלי</h3>} links={{ customer: { id: ev.customer_id, name: ev.customer_name }, eventId: ev.id }} />
+        <ReminderList key={remindersKey} heading={<h3>התזכורות שלי</h3>} links={links} />
       </div>
 
       <div className="section">
