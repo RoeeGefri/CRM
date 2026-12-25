@@ -47,6 +47,28 @@ export default function Connections() {
           <br />
           צריך כתובת ציבורית ב-https. את ה-App Secret שמים בקובץ ההגדרות של השרת (META_APP_SECRET).
         </ConnectionForm>
+        <ConnectionForm
+          kind={2}
+          title="אינסטגרם"
+          token
+          fields={[
+            { key: 'account_id', label: 'מזהה חשבון האינסטגרם העסקי' },
+            { key: 'webhook_verify_token', label: 'מחרוזת אימות (Verify token)' },
+          ]}
+        >
+          אותה כתובת כמו בוואטסאפ. צריך חשבון אינסטגרם עסקי שמחובר לעמוד הפייסבוק, והאסימון הוא של העמוד.
+        </ConnectionForm>
+        <ConnectionForm
+          kind={3}
+          title="פייסבוק"
+          token
+          fields={[
+            { key: 'account_id', label: 'מזהה עמוד הפייסבוק' },
+            { key: 'webhook_verify_token', label: 'מחרוזת אימות (Verify token)' },
+          ]}
+        >
+          אותה כתובת כמו בוואטסאפ. האסימון של העמוד משמש גם למשיכת פניות מהטפסים של Meta.
+        </ConnectionForm>
         <ConnectionForm kind={4} title="טפסים של גוגל" fields={[{ key: 'webhook_verify_token', label: 'המפתח הסודי (Key): כל מחרוזת, אותה מזינים גם בגוגל' }]}>
           הכתובת להזנה בטופס הלידים ב-Google Ads: <code dir="ltr">{apiUrl}/leads/google</code>
         </ConnectionForm>

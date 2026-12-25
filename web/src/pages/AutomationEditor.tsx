@@ -30,7 +30,7 @@ import {
   type Action,
   type AutomationDef,
 } from '../automationMeta';
-import { LEAD_FORM, LEAD_SOURCE } from '../types';
+import { CHANNEL, LEAD_FORM, LEAD_SOURCE } from '../types';
 import { useGraphNodes } from '../components/graphNodes';
 import type { Flow, FlowFull, UserOption } from '../types';
 
@@ -167,7 +167,7 @@ export default function AutomationEditor() {
       trigSub = `${CUSTOMER_DATE_FIELDS.find((f) => f.value === def.field_name)?.label ?? ''} ${def.offset_amount ?? 0} ${def.offset_unit === 1 ? 'שעות' : 'ימים'}`;
     if (def.trigger_type === 7)
       trigSub = [def.lead_form_type && LEAD_FORM[def.lead_form_type], def.lead_source && LEAD_SOURCE[def.lead_source]].filter(Boolean).join(' · ') || 'כל הפניות';
-    if (def.trigger_type === 6 && def.new_contacts_only) trigSub = 'רק מספר שאינו מוכר';
+    if (def.trigger_type === 6) trigSub = `${def.channel ? CHANNEL[def.channel] : 'כל הערוצים'}${def.new_contacts_only ? ' · רק פונה חדש' : ''}`;
     if (def.conditions.length) trigSub += ` · ${def.conditions.length} תנאים`;
     nodes.push({ id: 'trigger', type: 'g', position: { x: 0, y: 0 }, data: { kind: 'trigger', title: `טריגר: ${TRIGGERS[def.trigger_type]}`, subtitle: trigSub, selected: selected === 'trigger' } });
     let finishN = 0;
@@ -590,6 +590,7 @@ function TriggerPanel({
               offset_unit: t === 5 ? 2 : null,
               conditions: t === 1 || t === 2 ? def.conditions : def.conditions.filter((c) => c.source === 1 || c.source === 9),
               new_contacts_only: t === 6 ? def.new_contacts_only : false,
+              channel: t === 6 ? def.channel : null,
               lead_form_type: t === 7 ? def.lead_form_type : null,
               lead_source: t === 7 ? def.lead_source : null,
             });
@@ -659,9 +660,21 @@ function TriggerPanel({
         </>
       )}
       {def.trigger_type === 6 && (
+        <Field label="ערוץ">
+          <select value={def.channel ?? ''} onChange={(e) => set({ channel: Number(e.target.value) || null })}>
+            <option value="">כל הערוצים</option>
+            {Object.entries(CHANNEL).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      {def.trigger_type === 6 && (
         <label className="check">
           <input type="checkbox" checked={def.new_contacts_only} onChange={(e) => set({ new_contacts_only: e.target.checked })} />
-          רק מספר שאינו מוכר (פונה חדש)
+          רק פונה שאינו מוכר
         </label>
       )}
       {def.trigger_type === 7 && (

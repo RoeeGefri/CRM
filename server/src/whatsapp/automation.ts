@@ -1,4 +1,4 @@
-// WhatsApp in automations: trigger 6 (message received), action 5 (send), action 13 (wait for reply),
+// Messages in automations: trigger 6 (message received, any channel), action 5 (send WhatsApp), action 13 (wait for reply),
 // condition sources 6 (reply text), 7 (button pressed), 8 (replied?).
 import { one, query } from '../db.js';
 import { badRequest } from '../errors.js';
@@ -24,7 +24,7 @@ import {
 } from '../automations/engine.js';
 import { CUSTOMER_FIELDS } from '../customers/service.js';
 import { getLead, linkLead } from '../leads/service.js';
-import { linkConversation, onInbound, onStatus, sendMessage, STATUS } from './service.js';
+import { CHANNEL_NAME, linkConversation, onInbound, onStatus, sendMessage, STATUS } from './service.js';
 
 const UNIT_MS: Record<string, number> = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
 const DELIVERY_TIMEOUT_MS = 24 * 3_600_000;
@@ -101,11 +101,11 @@ export function registerWhatsAppAutomations() {
       return { customerId: (await linkLead(lead.id, { customer: values })).customer_id };
     }
     const id = ctx.extra?.messageId;
-    const msg = id ? await one<{ phone: string }>('SELECT phone FROM crm_message WHERE id = $1', [id]) : undefined;
+    const msg = id ? await one<{ channel: number; phone: string | null; sender_id: string | null }>('SELECT channel, phone, sender_id FROM crm_message WHERE id = $1', [id]) : undefined;
     if (!msg) throw new Error('אין הודעה או פנייה בריצה');
-    values.first_name ??= msg.phone;
-    values.last_name ??= 'וואטסאפ';
-    const { customer_id } = await linkConversation(msg.phone, { customer: values });
+    values.first_name ??= msg.phone ?? msg.sender_id!;
+    values.last_name ??= CHANNEL_NAME[msg.channel];
+    const { customer_id } = await linkConversation(msg, { customer: values });
     return { customerId: customer_id };
   });
 
@@ -167,19 +167,19 @@ export function registerWhatsAppAutomations() {
     if (e.type !== 'message.received') return null;
     const automations = (
       await query<Automation>('SELECT * FROM crm_automation WHERE is_active AND trigger_type = $1 ORDER BY id', [TRIGGER.MESSAGE_RECEIVED])
-    ).filter((a) => !a.new_contacts_only || e.isNewContact);
+    ).filter((a) => (!a.new_contacts_only || e.isNewContact) && (!a.channel || a.channel === e.channel));
     return { automations, customerId: e.customerId, eventId: null, extra: { messageId: e.messageId } };
   });
 
   // after a restart: the message that fired a trigger-6 run = the last inbound message of the customer before the run
   setExtraLoader(async (run) => {
-    const a = await one<{ trigger_type: number }>('SELECT trigger_type FROM crm_automation WHERE id = $1', [run.automation_id]);
+    const a = await one<{ trigger_type: number; channel: number | null }>('SELECT trigger_type, channel FROM crm_automation WHERE id = $1', [run.automation_id]);
     if (a?.trigger_type !== TRIGGER.MESSAGE_RECEIVED) return undefined;
-    // a run with no customer (unknown number): the last unassigned inbound message before the run
+    // a run with no customer (unknown sender): the last unassigned inbound message before the run
     const m = await one<{ id: number }>(
-      `SELECT id FROM crm_message WHERE customer_id IS NOT DISTINCT FROM $1 AND direction = 1
+      `SELECT id FROM crm_message WHERE customer_id IS NOT DISTINCT FROM $1 AND direction = 1 AND ($3::int IS NULL OR channel = $3)
        AND created_at <= (SELECT started_at FROM crm_automation_run WHERE id = $2) ORDER BY created_at DESC, id DESC LIMIT 1`,
-      [run.customer_id, run.id],
+      [run.customer_id, run.id, a.channel],
     );
     return m ? { messageId: m.id } : undefined;
   });

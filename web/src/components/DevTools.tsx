@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
-import { LEAD_FORM, LEAD_SOURCE } from '../types';
+import { CHANNEL, LEAD_FORM, LEAD_SOURCE } from '../types';
 import { ErrorBox, Field, Modal } from './ui';
 
-// Buttons that make fake leads, to try the system without Google and Meta.
+// Buttons that make fake leads and messages, to try the system without Google and Meta.
 // Shown only where the dev login is on (localhost, never in production).
 let devLogin: Promise<boolean> | null = null;
 function useDev(): boolean {
@@ -99,6 +99,41 @@ export function FakeLead({ onDone }: { onDone: () => void }) {
       </div>
       <Field label="מה כתב">
         <textarea value={f.message} onChange={(e) => set('message', e.target.value)} />
+      </Field>
+    </DevButton>
+  );
+}
+
+export function FakeMessage({ onDone }: { onDone: () => void }) {
+  const [f, setF] = useState({ channel: 2, from: 'test-instagram-1', name: 'דני כהן', text: 'היי, אשמח לפרטים' });
+  const set = (k: string, v: unknown) => setF({ ...f, [k]: v });
+  return (
+    <DevButton label="הודעת ניסיון" url="/dev/message" body={f} onDone={onDone}>
+      <div className="form-grid">
+        <Field label="ערוץ">
+          <select
+            value={f.channel}
+            onChange={(e) => {
+              const c = Number(e.target.value);
+              setF({ ...f, channel: c, from: c === 1 ? '054-1112222' : c === 2 ? 'test-instagram-1' : 'test-facebook-1' });
+            }}
+          >
+            {Object.entries(CHANNEL).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={f.channel === 1 ? 'טלפון השולח' : 'מזהה השולח (כל טקסט)'}>
+          <input dir="ltr" value={f.from} onChange={(e) => set('from', e.target.value)} />
+        </Field>
+        <Field label="שם הפרופיל">
+          <input value={f.name} onChange={(e) => set('name', e.target.value)} />
+        </Field>
+      </div>
+      <Field label="ההודעה">
+        <textarea value={f.text} onChange={(e) => set('text', e.target.value)} />
       </Field>
     </DevButton>
   );

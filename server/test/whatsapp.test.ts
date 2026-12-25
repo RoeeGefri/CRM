@@ -144,7 +144,7 @@ describe('stage 6: WhatsApp', () => {
     expect(sent.at(-1)).toMatchObject({ to: '972501234567', type: 'template', template: { name: 'appointment' } });
     // the customer answers: the window opens, text is allowed
     await inbound('972501234567', 'in.1', { type: 'text', text: { body: 'מאשר' } });
-    const w = (await a.get(`/api/whatsapp/conversation?customer_id=${dani.id}`)).body.window;
+    const w = (await a.get(`/api/whatsapp/conversation?customer_id=${dani.id}`)).body.channels[0];
     expect(w.open).toBe(true);
     const okText = await a.post('/api/whatsapp/send').send({ customer_id: dani.id, kind: 'text', text: 'תודה' });
     expect(okText.body.status).toBe(2);
@@ -307,7 +307,7 @@ describe('stage 6: WhatsApp', () => {
     expect((await pool.query('SELECT count(*)::int AS n FROM crm_automation_run')).rows[0].n).toBe(0);
     const conv = (await a.get(`/api/whatsapp/conversation?customer_id=${dani.id}`)).body;
     expect(conv.messages).toHaveLength(1);
-    expect(conv.window.open).toBe(false);
+    expect(conv.channels[0].open).toBe(false);
     // A later status from Meta still updates it.
     await status('echo.1', 'read');
     expect((await pool.query("SELECT status FROM crm_message WHERE external_id = 'echo.1'")).rows[0].status).toBe(4);

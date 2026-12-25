@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { CHANNEL } from '../types';
 
 export function ErrorBox({ error }: { error: unknown }) {
   if (!error) return null;
@@ -29,6 +30,10 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       </div>
     </div>
   );
+}
+
+export function ChannelBadge({ channel }: { channel: number }) {
+  return <span className={`ch ch-${channel}`}>{CHANNEL[channel]}</span>;
 }
 
 export function PageHead({ title, children }: { title: string; children?: ReactNode }) {

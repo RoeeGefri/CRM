@@ -1,5 +1,5 @@
-// WhatsApp process (6): webhook, inbound, status updates, 24h window, send, inbox, conversation,
-// link a conversation to a customer, template sync. Official Meta Cloud API, directly.
+// Messages process (6), for WhatsApp, Instagram and Facebook: webhook, inbound, status updates, 24h window, send,
+// inbox, conversation, link a conversation to a customer, template sync. Meta's official APIs, directly.
 import { one, query, pool, tx, type Db } from '../db.js';
 import { AppError, badRequest, notFound } from '../errors.js';
 import { normalizePhone } from '../phone.js';
@@ -8,10 +8,12 @@ import { customerByPhone } from '../customers/by-phone.js';
 import { emit } from '../hooks.js';
 import { activeConnection, INTEGRATION } from '../integrations/service.js';
 import { receiveMetaLead } from '../leads/service.js';
-import { fetchTemplates, sendToMeta } from './meta.js';
+import { fetchProfileName, fetchTemplates, sendChatToMeta, sendToMeta } from './meta.js';
 
 export const KIND = { TEXT: 1, TEMPLATE: 2, BUTTONS: 3, MEDIA: 4, LOCATION: 5, BUTTON_PRESS: 6 } as const;
 export const STATUS = { QUEUED: 1, SENT: 2, DELIVERED: 3, READ: 4, FAILED: 5, RECEIVED: 6 } as const;
+export const CHANNEL = { WHATSAPP: 1, INSTAGRAM: 2, FACEBOOK: 3 } as const;
+export const CHANNEL_NAME: Record<number, string> = { 1: 'וואטסאפ', 2: 'אינסטגרם', 3: 'פייסבוק' };
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export interface Message {
@@ -20,7 +22,8 @@ export interface Message {
   event_id: number | null;
   channel: number;
   direction: number;
-  phone: string;
+  phone: string | null; // WhatsApp only
+  sender_id: string | null; // Instagram and Facebook only
   kind: number;
   body: string | null;
   template_id: number | null;
@@ -37,13 +40,42 @@ export interface Message {
   status_at: string;
 }
 
+// ---- who is on the other side ----
+
+// A conversation is with a customer, or (while unassigned) with a phone on WhatsApp / a sender id on the others.
+export interface Contact {
+  channel?: number;
+  customer_id?: number | null;
+  phone?: string | null;
+  sender_id?: string | null;
+}
+
+// The customer field that holds the sender id of a channel.
+const idField = (channel: number) => (channel === CHANNEL.INSTAGRAM ? 'instagram_id' : 'facebook_id');
+
+function checkChannel(v: unknown): number {
+  const channel = Number(v ?? CHANNEL.WHATSAPP);
+  if (!CHANNEL_NAME[channel]) throw badRequest('invalid_channel', 'ערוץ לא תקין');
+  return channel;
+}
+
+async function customerBySender(channel: number, senderId: string): Promise<number | null> {
+  return (await one<{ id: number }>(`SELECT id FROM crm_customer WHERE ${idField(channel)} = $1`, [senderId]))?.id ?? null;
+}
+
 // ---- 24 hour window ----
 
-// האם החלון פתוח: less than 24 hours since the last inbound message of the customer (or phone).
-export async function windowStatus(target: { customer_id?: number | null; phone?: string | null }): Promise<{ open: boolean; until: string | null }> {
-  const last = target.customer_id
-    ? await one<{ t: Date }>('SELECT max(created_at) AS t FROM crm_message WHERE customer_id = $1 AND direction = 1', [target.customer_id])
-    : await one<{ t: Date }>('SELECT max(created_at) AS t FROM crm_message WHERE phone = $1 AND direction = 1', [target.phone]);
+// האם החלון פתוח: less than 24 hours since the last inbound message, in each channel separately.
+export async function windowStatus(target: Contact): Promise<{ open: boolean; until: string | null }> {
+  const [field, value] = target.customer_id
+    ? ['customer_id', target.customer_id]
+    : target.sender_id
+      ? ['sender_id', target.sender_id]
+      : ['phone', target.phone];
+  const last = await one<{ t: Date }>(
+    `SELECT max(created_at) AS t FROM crm_message WHERE ${field} = $1 AND channel = $2 AND direction = 1`,
+    [value, target.channel ?? CHANNEL.WHATSAPP],
+  );
   if (!last?.t) return { open: false, until: null };
   const until = new Date(new Date(last.t).getTime() + WINDOW_MS);
   return { open: until.getTime() > Date.now(), until: until.toISOString() };
@@ -52,8 +84,10 @@ export async function windowStatus(target: { customer_id?: number | null; phone?
 // ---- send ----
 
 export interface SendInput {
+  channel?: number; // WhatsApp when empty
   customer_id?: number | null;
   phone?: string | null;
+  sender_id?: string | null;
   event_id?: number | null;
   kind: 'text' | 'template' | 'buttons' | 'document';
   text?: string;
@@ -68,6 +102,7 @@ export interface SendInput {
 // שליחת הודעה: used by the conversation screen and by automation action 5.
 // Returns the message in status "sent" (or throws; the message is then saved as failed).
 export async function sendMessage(input: SendInput): Promise<Message> {
+  if (checkChannel(input.channel) !== CHANNEL.WHATSAPP) return sendChat(input);
   let customerId = input.customer_id ?? null;
   let phone = input.phone ? normalizePhone(input.phone) : null;
   if (customerId) {
@@ -146,8 +181,36 @@ export async function sendMessage(input: SendInput): Promise<Message> {
      VALUES ($1, $2, 2, $3, $4, $5, $6, $7, 1, $8, $9) RETURNING *`,
     [customerId, input.event_id ?? null, phone, kind, body, templateId, mediaUrl, input.sent_by_user_id ?? null, input.run_step_id ?? null],
   ))!;
+  return deliver(msg, () => sendToMeta(conn.token, conn.phone_number_id!, payload));
+}
+
+// Instagram and Facebook: a text, only inside the 24h window (there are no templates there).
+async function sendChat(input: SendInput): Promise<Message> {
+  const channel = input.channel!;
+  let customerId = input.customer_id ?? null;
+  let senderId = input.sender_id ?? null;
+  if (customerId) senderId = (await getCustomer(customerId))[idField(channel)];
+  else if (senderId) customerId = await customerBySender(channel, senderId);
+  if (!senderId) throw badRequest('no_sender', `אין שיחת ${CHANNEL_NAME[channel]} עם הלקוח`);
+  if (input.kind !== 'text') throw badRequest('invalid_kind', `ב${CHANNEL_NAME[channel]} אפשר לשלוח רק טקסט`);
+  if (!input.text?.trim()) throw badRequest('required', 'חסר טקסט');
+  const conn = await activeConnection(channel);
+  if (!(await windowStatus({ channel, sender_id: senderId })).open) {
+    throw badRequest('window_closed', `עברו 24 שעות מההודעה האחרונה של הלקוח, ולכן אי אפשר לשלוח ב${CHANNEL_NAME[channel]}`);
+  }
+  const text = input.text;
+  const msg = (await one<Message>(
+    `INSERT INTO crm_message (customer_id, event_id, channel, direction, sender_id, kind, body, status, sent_by_user_id, run_step_id)
+     VALUES ($1, $2, $3, 2, $4, $5, $6, 1, $7, $8) RETURNING *`,
+    [customerId, input.event_id ?? null, channel, senderId, KIND.TEXT, text, input.sent_by_user_id ?? null, input.run_step_id ?? null],
+  ))!;
+  return deliver(msg, () => sendChatToMeta(conn.token, senderId, text, channel === CHANNEL.FACEBOOK));
+}
+
+// Hands a saved message to Meta: "sent" with Meta's id, or "failed" with the reason.
+async function deliver(msg: Message, send: () => Promise<string>): Promise<Message> {
   try {
-    const externalId = await sendToMeta(conn.token, conn.phone_number_id!, payload);
+    const externalId = await send();
     return (await one<Message>(
       "UPDATE crm_message SET external_id = $2, status = 2, status_at = now() WHERE id = $1 AND status = 1 RETURNING *",
       [msg.id, externalId],
@@ -185,7 +248,15 @@ export async function processLeads(body: any): Promise<void> {
 
 // קליטת webhook: called after the signature was checked and Meta got its 200.
 export async function processWebhook(body: any): Promise<void> {
+  const chat = body?.object === 'instagram' ? CHANNEL.INSTAGRAM : body?.object === 'page' ? CHANNEL.FACEBOOK : null;
   for (const entry of body?.entry ?? []) {
+    for (const e of chat ? entry?.messaging ?? [] : []) {
+      try {
+        await receiveChatEvent(chat!, e);
+      } catch (err) {
+        console.error('chat webhook', err);
+      }
+    }
     for (const change of entry?.changes ?? []) {
       const v = change?.value ?? {};
       for (const m of v.messages ?? []) {
@@ -257,7 +328,7 @@ function messageContent(m: any): { kind: number; body: string | null; mediaUrl: 
   return { kind, body, mediaUrl, button };
 }
 
-// קליטת הודעה נכנסת
+// קליטת הודעה נכנסת from WhatsApp. The customer is found by the phone.
 export async function receiveMessage(m: any, contactName: string | null = null): Promise<Message | null> {
   if (!m?.id || !m?.from) return null;
   if (await one('SELECT 1 FROM crm_message WHERE external_id = $1', [m.id])) return null; // duplicate delivery from Meta
@@ -276,7 +347,86 @@ export async function receiveMessage(m: any, contactName: string | null = null):
   );
   if (!msg) return null;
   for (const l of inboundListeners) await l(msg);
-  await emit({ type: 'message.received', messageId: msg.id, customerId, isNewContact: customerId === null });
+  await emit({ type: 'message.received', messageId: msg.id, customerId, channel: CHANNEL.WHATSAPP, isNewContact: customerId === null });
+  return msg;
+}
+
+// One event of an Instagram or Facebook conversation: a message, a pressed button, delivered or read.
+async function receiveChatEvent(channel: number, e: any): Promise<void> {
+  const sender = e?.sender?.id;
+  if (e?.message || e?.postback) {
+    // an echo is a copy of what the business sent; the spec has no entry for it on these channels (QUESTIONS.md M1)
+    if (e.message?.is_echo || e.message?.is_deleted) return;
+    await receiveChatMessage(channel, e);
+  } else if (e?.delivery) {
+    for (const mid of e.delivery.mids ?? []) await updateStatus(mid, 'delivered', null);
+  } else if (e?.read) {
+    // Instagram names the message; Facebook gives a time, and everything until then was read
+    if (e.read.mid) await updateStatus(e.read.mid, 'read', null);
+    else if (e.read.watermark && sender) {
+      const read = await query<{ external_id: string }>(
+        `SELECT external_id FROM crm_message WHERE channel = $1 AND sender_id = $2 AND direction = 2
+           AND status IN (2, 3) AND external_id IS NOT NULL AND created_at <= $3`,
+        [channel, sender, new Date(Number(e.read.watermark))],
+      );
+      for (const m of read) await updateStatus(m.external_id, 'read', null);
+    }
+  }
+}
+
+// קליטת הודעה נכנסת from Instagram or Facebook. The customer is found by the sender id.
+// name = the sender's name when it is already known; otherwise Meta is asked for it once.
+export async function receiveChatMessage(channel: number, e: any, name: string | null = null): Promise<Message | null> {
+  const senderId = e?.sender?.id ? String(e.sender.id) : '';
+  const mid = e?.message?.mid ?? e?.postback?.mid;
+  if (!senderId || !mid) return null;
+  const m = e.message ?? {};
+  let kind: number = KIND.TEXT;
+  let body: string | null = m.text ?? null;
+  let mediaUrl: string | null = null;
+  let button: string | null = null;
+  if (e.postback || m.quick_reply) {
+    kind = KIND.BUTTON_PRESS;
+    button = e.postback?.payload ?? m.quick_reply?.payload ?? e.postback?.title ?? null;
+    body = e.postback?.title ?? m.text ?? button;
+  } else if (m.attachments?.length) {
+    const a = m.attachments[0];
+    kind = KIND.MEDIA;
+    mediaUrl = a?.payload?.url ?? null;
+    body ??= `[${a?.type ?? 'attachment'}]`;
+  }
+  body ??= '[הודעה שלא נתמכת]';
+  const customerId = await customerBySender(channel, senderId);
+  const replyTo = m.reply_to?.mid
+    ? (await one<{ id: number }>('SELECT id FROM crm_message WHERE external_id = $1', [m.reply_to.mid]))?.id ?? null
+    : null;
+  const known =
+    name?.trim() ||
+    (
+      await one<{ contact_name: string }>(
+        `SELECT contact_name FROM crm_message WHERE channel = $1 AND sender_id = $2 AND contact_name IS NOT NULL
+         ORDER BY created_at DESC LIMIT 1`,
+        [channel, senderId],
+      )
+    )?.contact_name ||
+    null;
+  const ts = e.timestamp ? new Date(Number(e.timestamp)) : new Date();
+  let msg = await one<Message>(
+    `INSERT INTO crm_message (customer_id, channel, direction, sender_id, kind, body, media_url, button_payload, reply_to_message_id, external_id, status, created_at, status_at, contact_name)
+     VALUES ($1, $2, 1, $3, $4, $5, $6, $7, $8, $9, 6, $10, $10, $11)
+     ON CONFLICT (external_id) DO NOTHING RETURNING *`,
+    [customerId, channel, senderId, kind, body, mediaUrl, button, replyTo, mid, ts, known],
+  );
+  if (!msg) return null; // duplicate delivery from Meta
+  if (!known) {
+    // the message is already safe; a missing name never stops it
+    const fetched = await activeConnection(channel)
+      .then((c) => fetchProfileName(c.token, senderId, channel === CHANNEL.INSTAGRAM))
+      .catch(() => null);
+    if (fetched) msg = (await one<Message>('UPDATE crm_message SET contact_name = $2 WHERE id = $1 RETURNING *', [msg.id, fetched]))!;
+  }
+  for (const l of inboundListeners) await l(msg);
+  await emit({ type: 'message.received', messageId: msg.id, customerId, channel, isNewContact: customerId === null });
   return msg;
 }
 
@@ -320,41 +470,74 @@ export async function updateStatus(externalId: string, status: string, error: st
 
 // ---- inbox and conversation ----
 
-// תיבת שיחות: one row per customer (or per phone for unassigned), the last message first.
-export async function inbox(filter: { kind?: string; customer_id?: number }) {
-  const where =
-    filter.kind === 'unassigned' ? 'WHERE m.customer_id IS NULL' : filter.customer_id ? 'WHERE m.customer_id = $1' : '';
-  return query(
-    `SELECT DISTINCT ON (COALESCE(m.customer_id::text, 'p' || m.phone))
-            m.customer_id, m.phone, m.body AS last_body, m.kind AS last_kind, m.direction AS last_direction,
-            m.created_at AS last_at, c.first_name || ' ' || c.last_name AS customer_name
+// תיבת שיחות: one row per customer (or per phone / sender for unassigned), the last message first.
+export async function inbox(filter: { kind?: string; customer_id?: number; channel?: number }) {
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (filter.kind === 'unassigned') where.push('m.customer_id IS NULL');
+  else if (filter.customer_id) {
+    params.push(filter.customer_id);
+    where.push(`m.customer_id = $${params.length}`);
+  }
+  if (filter.channel) {
+    params.push(checkChannel(filter.channel));
+    where.push(`m.channel = $${params.length}`);
+  }
+  const key = "COALESCE(m.customer_id::text, 'p' || m.phone, 's' || m.channel || ':' || m.sender_id)";
+  const rows = await query<any>(
+    `SELECT DISTINCT ON (${key})
+            m.customer_id, m.channel, m.phone, m.sender_id, m.body AS last_body, m.kind AS last_kind,
+            m.direction AS last_direction, m.created_at AS last_at, c.first_name || ' ' || c.last_name AS customer_name,
+            CASE WHEN m.customer_id IS NULL THEN (
+              SELECT x.contact_name FROM crm_message x
+              WHERE x.channel = m.channel AND (x.phone = m.phone OR x.sender_id = m.sender_id) AND x.contact_name IS NOT NULL
+              ORDER BY x.created_at DESC LIMIT 1) END AS contact_name
      FROM crm_message m LEFT JOIN crm_customer c ON c.id = m.customer_id
-     ${where}
-     ORDER BY COALESCE(m.customer_id::text, 'p' || m.phone), m.created_at DESC, m.id DESC`,
-    filter.customer_id && filter.kind !== 'unassigned' ? [filter.customer_id] : [],
-  ).then((rows: any[]) => rows.sort((a, b) => new Date(b.last_at).getTime() - new Date(a.last_at).getTime()));
+     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+     ORDER BY ${key}, m.created_at DESC, m.id DESC`,
+    params,
+  );
+  return rows.sort((a, b) => new Date(b.last_at).getTime() - new Date(a.last_at).getTime());
 }
 
-// שיחה: all messages with a customer or a phone, oldest first, with the window status.
-export async function conversation(target: { customer_id?: number; phone?: string }) {
+// שיחה: all messages with a customer (every channel), or with an unassigned phone / sender, oldest first.
+// channels = where an answer can be sent, each with its own 24h window.
+export async function conversation(target: Contact) {
   let messages: Message[];
   let warning: string | null = null;
+  let contacts: (Contact & { channel: number })[];
   if (target.customer_id) {
-    await getCustomer(target.customer_id);
-    messages = await query<Message>('SELECT * FROM crm_message WHERE customer_id = $1 ORDER BY created_at, id', [target.customer_id]);
-    const phones = [...new Set(messages.map((m) => m.phone))];
-    for (const p of phones) if ((await customerByPhone(p)).several) warning = 'כמה לקוחות עם אותו טלפון. ההודעות משויכות ללקוח האחרון שנוצר.';
+    const c = await getCustomer(target.customer_id);
+    messages = await query<Message>('SELECT * FROM crm_message WHERE customer_id = $1 ORDER BY created_at, id', [c.id]);
+    for (const p of new Set(messages.map((m) => m.phone))) {
+      if (p && (await customerByPhone(p)).several) warning = 'כמה לקוחות עם אותו טלפון. ההודעות משויכות ללקוח האחרון שנוצר.';
+    }
+    contacts = [
+      ...(c.phone ? [CHANNEL.WHATSAPP] : []),
+      ...(c.instagram_id ? [CHANNEL.INSTAGRAM] : []),
+      ...(c.facebook_id ? [CHANNEL.FACEBOOK] : []),
+    ].map((channel) => ({ channel, customer_id: c.id }));
+  } else if (target.sender_id) {
+    const channel = checkChannel(target.channel);
+    messages = await query<Message>(
+      'SELECT * FROM crm_message WHERE channel = $1 AND sender_id = $2 AND customer_id IS NULL ORDER BY created_at, id',
+      [channel, target.sender_id],
+    );
+    contacts = [{ channel, sender_id: target.sender_id }];
   } else if (target.phone) {
     const phone = normalizePhone(target.phone);
     messages = await query<Message>('SELECT * FROM crm_message WHERE phone = $1 AND customer_id IS NULL ORDER BY created_at, id', [phone]);
-  } else throw badRequest('required', 'חסר לקוח או טלפון');
-  const window = await windowStatus(target.customer_id ? { customer_id: target.customer_id } : { phone: normalizePhone(target.phone!) });
-  return { messages, window, warning };
+    contacts = [{ channel: CHANNEL.WHATSAPP, phone }];
+  } else throw badRequest('required', 'חסר לקוח, טלפון או שולח');
+  const channels = await Promise.all(contacts.map(async (c) => ({ channel: c.channel, ...(await windowStatus(c)) })));
+  return { messages, channels, warning };
 }
 
-// שיוך שיחה ללקוח: all unassigned messages from the phone go to an existing or a new customer.
-export async function linkConversation(phoneIn: string, input: { customer_id?: number; customer?: Record<string, unknown> }) {
-  const phone = normalizePhone(phoneIn);
+// שיוך שיחה ללקוח: all unassigned messages from the phone / sender go to an existing or a new customer.
+// The customer keeps the phone (if they had none) or the sender id, so the next messages find them.
+export async function linkConversation(contact: Contact, input: { customer_id?: number; customer?: Record<string, unknown> }) {
+  if (contact.sender_id) return linkSender(checkChannel(contact.channel), contact.sender_id, input);
+  const phone = normalizePhone(contact.phone ?? '');
   if (!phone) throw badRequest('no_phone', 'אין מספר טלפון');
   let customerId: number;
   if (input.customer_id) {
@@ -365,6 +548,27 @@ export async function linkConversation(phoneIn: string, input: { customer_id?: n
     customerId = (await createCustomer({ ...input.customer, phone })).id;
   } else throw badRequest('required', 'חסר לקוח');
   const r = await pool.query('UPDATE crm_message SET customer_id = $2 WHERE phone = $1 AND customer_id IS NULL', [phone, customerId]);
+  return { customer_id: customerId, linked: r.rowCount ?? 0 };
+}
+
+async function linkSender(channel: number, senderId: string, input: { customer_id?: number; customer?: Record<string, unknown> }) {
+  if (channel === CHANNEL.WHATSAPP) throw badRequest('invalid_channel', 'ערוץ לא תקין');
+  const field = idField(channel);
+  let customerId: number;
+  if (input.customer_id) {
+    const c = await getCustomer(Number(input.customer_id));
+    customerId = c.id;
+    // answers go to the saved id, so a second account on the same customer would mix two people's conversations
+    if (c[field] && c[field] !== senderId) throw new AppError(409, 'other_sender', `ללקוח כבר משויך חשבון ${CHANNEL_NAME[channel]} אחר`);
+  } else if (input.customer) {
+    customerId = (await createCustomer(input.customer)).id;
+  } else throw badRequest('required', 'חסר לקוח');
+  await pool.query(`UPDATE crm_customer SET ${field} = $2, updated_at = now() WHERE id = $1 AND ${field} IS NULL`, [customerId, senderId]);
+  const r = await pool.query('UPDATE crm_message SET customer_id = $3 WHERE channel = $1 AND sender_id = $2 AND customer_id IS NULL', [
+    channel,
+    senderId,
+    customerId,
+  ]);
   return { customer_id: customerId, linked: r.rowCount ?? 0 };
 }
 

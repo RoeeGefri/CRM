@@ -67,3 +67,11 @@ Questions that came up while building. Nothing here was decided in code: where a
 - **L1. How the site sends its form.** The spec has no entry point for the site itself. Built `POST /api/leads/site` with a shared secret in the settings (`SITE_LEAD_SECRET`), to be called from Tal's `api/contact.js` once he approves. OK?
 - **L2. Forms on Meta that were filled without an ad** (organic). Saved as "ממומן במטא", like the spec says for every Meta form. Should they be "אחר"?
 - **L3. An existing customer without a phone.** Linking a lead to them does not save the lead's phone on the customer (a conversation does). Should it?
+- **L4. Which lead or message started a run.** A run keeps its lead (`lead_id`) but not its message. If the server restarts in the middle of a run for an unknown sender, the message is found again as the last unassigned one before the run started, which can be the wrong one when two unknown people write at the same moment. A `message_id` field on `crm_automation_run` would settle it. Add it to the ERD?
+
+## Stage 8: Instagram and Facebook
+
+- **M1. Answers written in the Instagram / Facebook apps.** Meta sends a copy of them, like the WhatsApp phone echo, but the spec describes only WhatsApp, so they are skipped and the conversation here misses them. Save them too?
+- **M2. Two Instagram accounts of the same person.** A customer holds one Instagram id and one Facebook id, so linking a second account to the same customer is an error. OK?
+- **M3. Text only.** On Instagram and Facebook the CRM sends text; buttons and files are not built.
+- **M4. Wait for reply (action 13).** A reply in any channel resumes the run, also when the question was sent on WhatsApp. OK?

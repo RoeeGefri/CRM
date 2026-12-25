@@ -12,7 +12,7 @@ import Notifications from './pages/Notifications';
 import Reminders from './pages/Reminders';
 import Automations from './pages/Automations';
 import AutomationEditor from './pages/AutomationEditor';
-import WhatsApp from './pages/WhatsApp';
+import Messages from './pages/Messages';
 import Connections from './pages/Connections';
 import Leads from './pages/Leads';
 import EventPage from './pages/EventPage';
@@ -38,7 +38,7 @@ export default function App() {
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/reminders" element={<Reminders />} />
         <Route path="/reminders/:id" element={<Reminders />} />
-        <Route path="/whatsapp" element={<WhatsApp />} />
+        <Route path="/messages" element={<Messages />} />
         {isAdmin && <Route path="/connections" element={<Connections />} />}
         <Route path="/leads" element={<Leads />} />
         <Route path="/events/:id" element={<EventPage />} />

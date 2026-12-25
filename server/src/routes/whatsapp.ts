@@ -52,18 +52,27 @@ whatsappWebhookRouter.post('/', async (req: Request & { rawBody?: Buffer }, res)
 export const whatsappRouter = Router();
 
 whatsappRouter.get('/inbox', async (req, res) => {
-  res.json(await inbox({ kind: String(req.query.filter ?? 'all'), customer_id: Number(req.query.customer_id) || undefined }));
+  res.json(await inbox({ kind: String(req.query.filter ?? 'all'), customer_id: Number(req.query.customer_id) || undefined, channel: Number(req.query.channel) || undefined }));
 });
 whatsappRouter.get('/conversation', async (req, res) => {
-  res.json(await conversation({ customer_id: Number(req.query.customer_id) || undefined, phone: req.query.phone ? String(req.query.phone) : undefined }));
+  res.json(
+    await conversation({
+      customer_id: Number(req.query.customer_id) || undefined,
+      phone: req.query.phone ? String(req.query.phone) : undefined,
+      channel: Number(req.query.channel) || undefined,
+      sender_id: req.query.sender_id ? String(req.query.sender_id) : undefined,
+    }),
+  );
 });
 whatsappRouter.post('/send', async (req, res) => {
   const b = req.body ?? {};
   if (!['text', 'template', 'buttons', 'document'].includes(b.kind)) throw badRequest('invalid_kind', 'סוג הודעה לא תקין');
   res.json(
     await sendMessage({
+      channel: b.channel,
       customer_id: b.customer_id ?? null,
       phone: b.phone ?? null,
+      sender_id: b.sender_id ?? null,
       kind: b.kind,
       text: b.text,
       template_id: b.template_id ?? null,
@@ -75,7 +84,8 @@ whatsappRouter.post('/send', async (req, res) => {
   );
 });
 whatsappRouter.post('/link', async (req, res) => {
-  res.json(await linkConversation(String(req.body?.phone ?? ''), req.body ?? {}));
+  const b = req.body ?? {};
+  res.json(await linkConversation({ phone: b.phone, channel: b.channel, sender_id: b.sender_id }, b));
 });
 whatsappRouter.get('/templates', async (req, res) => {
   res.json(await listTemplates(req.query.approved === '1'));

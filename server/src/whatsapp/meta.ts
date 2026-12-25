@@ -1,4 +1,4 @@
-// Calls to the official WhatsApp Cloud API (Meta Graph API).
+// Calls to Meta's official Graph API: WhatsApp Cloud API, Instagram and Facebook messages, lead forms.
 import crypto from 'node:crypto';
 import { config } from '../config.js';
 
@@ -30,6 +30,23 @@ export async function sendToMeta(token: string, phoneNumberId: string, payload: 
   const id = data?.messages?.[0]?.id;
   if (!id) throw new MetaError('Meta לא החזיר מזהה הודעה');
   return id;
+}
+
+// Instagram / Facebook: a text to a sender id, with the page's token. Returns Meta's message id.
+export async function sendChatToMeta(token: string, recipientId: string, text: string, isFacebook: boolean): Promise<string> {
+  const data = await call(token, 'POST', 'me/messages', {
+    recipient: { id: recipientId },
+    ...(isFacebook ? { messaging_type: 'RESPONSE' } : {}),
+    message: { text },
+  });
+  if (!data?.message_id) throw new MetaError('Meta לא החזיר מזהה הודעה');
+  return data.message_id;
+}
+
+// The name of someone who wrote to us on Instagram / Facebook (their messages carry only an id).
+export async function fetchProfileName(token: string, senderId: string, isInstagram: boolean): Promise<string | null> {
+  const d = await call(token, 'GET', `${encodeURIComponent(senderId)}?fields=${isInstagram ? 'name,username' : 'first_name,last_name'}`);
+  return (isInstagram ? d.name || d.username : `${d.first_name ?? ''} ${d.last_name ?? ''}`.trim()) || null;
 }
 
 // The details of a lead from an ad form. The campaign needs an extra permission on the ad account,

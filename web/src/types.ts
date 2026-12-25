@@ -130,3 +130,6 @@ export interface Lead {
 }
 export const LEAD_FORM: Record<number, string> = { 1: 'טופס באתר', 2: 'טופס בגוגל', 3: 'טופס במטא' };
 export const LEAD_SOURCE: Record<number, string> = { 1: 'ממומן בגוגל', 2: 'ממומן במטא', 3: 'אחר' };
+
+// crm_message.channel
+export const CHANNEL: Record<number, string> = { 1: 'וואטסאפ', 2: 'אינסטגרם', 3: 'פייסבוק' };

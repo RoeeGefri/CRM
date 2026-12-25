@@ -256,7 +256,7 @@ export async function renderText(text: string, ctx: RunContext): Promise<string>
   // the WhatsApp message that fired trigger 6: {message.phone} {message.name} {message.body}
   const message =
     text.includes('{message.') && ctx.extra?.messageId
-      ? await one<{ phone: string; contact_name: string | null; body: string | null }>('SELECT phone, contact_name, body FROM crm_message WHERE id = $1', [ctx.extra.messageId])
+      ? await one<{ phone: string | null; contact_name: string | null; body: string | null }>('SELECT phone, contact_name, body FROM crm_message WHERE id = $1', [ctx.extra.messageId])
       : undefined;
   // the lead that fired trigger 7: {lead.name} {lead.phone} {lead.email} {lead.message} {lead.campaign}
   const lead =

@@ -36,6 +36,7 @@ export interface AutomationDef {
   loop_ack_by_user_id: number | null;
   loop_ack_at: string | null;
   new_contacts_only: boolean;
+  channel: number | null;
   lead_form_type: number | null;
   lead_source: number | null;
   conditions: Condition[];
@@ -48,7 +49,7 @@ export const TRIGGERS: Record<number, string> = {
   3: 'לקוח נוצר',
   4: 'שדה בלקוח השתנה',
   5: 'מבוסס זמן',
-  6: 'הודעת וואטסאפ התקבלה',
+  6: 'הודעה התקבלה',
   7: 'פנייה התקבלה',
 };
 
@@ -157,4 +158,4 @@ export function defaultParams(type: number, trigger: number): Record<string, any
 }
 
 export const VARIABLES_HINT =
-  'משתנים: {customer.first_name} {customer.last_name} {customer.phone} {customer.email} ... {event.flow} {event.state} {owner.full_name}. בטריגר וואטסאפ: {message.phone} {message.name} {message.body}. בטריגר פנייה: {lead.name} {lead.phone} {lead.email} {lead.message} {lead.campaign}';
+  'משתנים: {customer.first_name} {customer.last_name} {customer.phone} {customer.email} ... {event.flow} {event.state} {owner.full_name}. בטריגר הודעה: {message.phone} {message.name} {message.body}. בטריגר פנייה: {lead.name} {lead.phone} {lead.email} {lead.message} {lead.campaign}';

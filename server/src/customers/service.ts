@@ -16,6 +16,8 @@ export interface Customer {
   street: string | null;
   zip_code: string | null;
   notes: string | null;
+  instagram_id: string | null; // set by linking a conversation, not by the form
+  facebook_id: string | null;
   created_at: string;
   updated_at: string;
 }
