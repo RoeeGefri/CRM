@@ -2,11 +2,12 @@ import { useMemo } from 'react';
 import { Background, Controls, MarkerType, Position, ReactFlow, type Edge, type Node } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import type { FlowFull } from '../types';
+import { useGraphNodes } from './graphNodes';
 
 // Read-only picture of a flow: states as boxes, transitions as arrows. Columns go right to left
 // by distance from a start state. highlight = the current state of an event.
 export default function FlowGraph({ flow, highlight, height = 320 }: { flow: FlowFull; highlight?: number; height?: number }) {
-  const { nodes, edges } = useMemo(() => {
+  const { nodes: computed, edges } = useMemo(() => {
     const level = new Map<number, number>();
     const queue: number[] = [];
     for (const s of flow.states) if (s.is_start) {
@@ -55,10 +56,11 @@ export default function FlowGraph({ flow, highlight, height = 320 }: { flow: Flo
     }));
     return { nodes, edges };
   }, [flow, highlight]);
+  const { nodes, onNodesChange } = useGraphNodes(computed);
 
   return (
     <div style={{ height, background: '#fff', border: '1px solid var(--line)', borderRadius: 10 }} dir="ltr">
-      <ReactFlow nodes={nodes} edges={edges} fitView nodesConnectable={false} proOptions={{ hideAttribution: true }}>
+      <ReactFlow nodes={nodes} onNodesChange={onNodesChange} edges={edges} fitView nodesConnectable={false} proOptions={{ hideAttribution: true }}>
         <Background />
         <Controls showInteractive={false} />
       </ReactFlow>

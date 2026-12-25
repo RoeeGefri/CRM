@@ -34,6 +34,7 @@ interface RunRow {
   automation_id: number;
   customer_id: number | null;
   event_id: number | null;
+  lead_id: number | null; // the lead that fired trigger 7
   parent_run_id: number | null;
   depth: number;
   status: number;
@@ -130,8 +131,8 @@ export async function startRun(
   );
   const tooDeep = depth > max_automation_depth;
   const run = (await one<RunRow>(
-    `INSERT INTO crm_automation_run (automation_id, customer_id, event_id, parent_run_id, depth, status, finished_at, error)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+    `INSERT INTO crm_automation_run (automation_id, customer_id, event_id, parent_run_id, depth, status, finished_at, error, lead_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
     [
       a.id,
       customerId,
@@ -141,6 +142,7 @@ export async function startRun(
       tooDeep ? RUN.FAILED : first ? RUN.RUNNING : RUN.SUCCEEDED,
       tooDeep || !first ? new Date() : null,
       tooDeep ? `עומק השרשרת ${depth} גדול מהמקסימום ${max_automation_depth} (Q9)` : null,
+      extra?.leadId ?? null,
     ],
   ))!;
   if (!tooDeep && first) {
@@ -256,6 +258,11 @@ export async function renderText(text: string, ctx: RunContext): Promise<string>
     text.includes('{message.') && ctx.extra?.messageId
       ? await one<{ phone: string; contact_name: string | null; body: string | null }>('SELECT phone, contact_name, body FROM crm_message WHERE id = $1', [ctx.extra.messageId])
       : undefined;
+  // the lead that fired trigger 7: {lead.name} {lead.phone} {lead.email} {lead.message} {lead.campaign}
+  const lead =
+    text.includes('{lead.') && ctx.extra?.leadId
+      ? await one<Record<string, unknown>>('SELECT name, phone, email, message, campaign FROM crm_lead WHERE id = $1', [ctx.extra.leadId])
+      : undefined;
   return text.replace(/\{(\w+)\.(\w+)\}/g, (_m, obj: string, field: string) => {
     let v: unknown = '';
     if (obj === 'customer' && ctx.customer) v = (ctx.customer as any)[field];
@@ -264,6 +271,7 @@ export async function renderText(text: string, ctx: RunContext): Promise<string>
     } else if (obj === 'owner' && owner) v = (owner as any)[field];
     else if (obj === 'reply' && ctx.extra?.reply) v = ctx.extra.reply[field];
     else if (obj === 'message' && message) v = field === 'name' ? message.contact_name : (message as any)[field];
+    else if (obj === 'lead' && lead) v = lead[field];
     return asText(v);
   });
 }
@@ -584,6 +592,7 @@ export function setExtraLoader(fn: typeof extraLoader) {
   extraLoader = fn;
 }
 async function loadExtra(run: RunRow) {
+  if (run.lead_id) return { leadId: run.lead_id };
   return extraLoader(run);
 }
 

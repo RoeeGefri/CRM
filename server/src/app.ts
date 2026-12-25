@@ -12,8 +12,12 @@ import { flowsRouter } from './routes/flows.js';
 import { eventsRouter } from './routes/events.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { remindersRouter } from './routes/reminders.js';
+import { leadsIntakeRouter, leadsRouter } from './routes/leads.js';
+import { integrationsRouter } from './routes/integrations.js';
+import { devRouter } from './routes/dev.js';
 import { automationsRouter } from './routes/automations.js';
 import { registerAutomationHooks } from './automations/engine.js';
+import { registerLeadAutomations } from './leads/automation.js';
 import { registerWhatsAppAutomations } from './whatsapp/automation.js';
 import { whatsappRouter, whatsappWebhookRouter } from './routes/whatsapp.js';
 import { workerRouter } from './routes/worker.js';
@@ -21,6 +25,7 @@ import { workerRouter } from './routes/worker.js';
 export function createApp() {
   registerAutomationHooks();
   registerWhatsAppAutomations();
+  registerLeadAutomations();
   const app = express();
   // rawBody is kept for the WhatsApp webhook signature check
   app.use(express.json({ limit: '1mb', verify: (req, _res, buf) => ((req as any).rawBody = buf) }));
@@ -29,6 +34,7 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/whatsapp/webhook', whatsappWebhookRouter);
   app.use('/api/worker', workerRouter);
+  app.use('/api/leads', leadsIntakeRouter);
   // Everything below needs a logged-in, active user.
   app.use('/api', requireUser);
   app.use('/api/users', usersRouter);
@@ -37,6 +43,9 @@ export function createApp() {
   app.use('/api/events', eventsRouter);
   app.use('/api/notifications', notificationsRouter);
   app.use('/api/reminders', remindersRouter);
+  app.use('/api/leads', leadsRouter);
+  app.use('/api/integrations', integrationsRouter);
+  app.use('/api/dev', devRouter);
   app.use('/api/automations', automationsRouter);
   app.use('/api/whatsapp', whatsappRouter);
 

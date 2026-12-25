@@ -7,7 +7,8 @@ export type HookEvent =
   | { type: 'customer.changed'; customerId: number; fields: string[] }
   | { type: 'event.opened'; eventId: number; flowId: number; customerId: number }
   | { type: 'event.entered_state'; eventId: number; flowId: number; customerId: number; stateId: number }
-  | { type: 'message.received'; messageId: number; customerId: number | null; isNewContact: boolean };
+  | { type: 'message.received'; messageId: number; customerId: number | null; isNewContact: boolean }
+  | { type: 'lead.received'; leadId: number; customerId: number | null; formType: number; source: number };
 
 type Handler = (e: HookEvent) => Promise<void>;
 const handlers: Handler[] = [];

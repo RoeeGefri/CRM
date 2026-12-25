@@ -114,3 +114,19 @@ export const REMINDER_STATUS: Record<number, { label: string; cls: string }> = {
   2: { label: 'קפצה', cls: 'green' },
   3: { label: 'בוטלה', cls: 'gray' },
 };
+
+export interface Lead {
+  id: number;
+  form_type: number;
+  source: number;
+  campaign: string | null;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  message: string | null;
+  customer_id: number | null;
+  customer_name: string | null;
+  created_at: string;
+}
+export const LEAD_FORM: Record<number, string> = { 1: 'טופס באתר', 2: 'טופס בגוגל', 3: 'טופס במטא' };
+export const LEAD_SOURCE: Record<number, string> = { 1: 'ממומן בגוגל', 2: 'ממומן במטא', 3: 'אחר' };

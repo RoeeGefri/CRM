@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
+import LinkCustomer from '../components/LinkCustomer';
 import { ErrorBox, PageHead } from '../components/ui';
 import { customerName, fmtDateTime, fmtPhone } from '../format';
 import { useAuth } from '../auth';
@@ -58,7 +59,7 @@ export default function WhatsApp() {
     <div>
       <PageHead title="וואטסאפ">
         {isAdmin && (
-          <Link to="/whatsapp/settings">
+          <Link to="/connections">
             <button className="secondary">חיבור ותבניות</button>
           </Link>
         )}
@@ -233,61 +234,19 @@ function Conversation({
 
 // שיוך שיחה ללקוח: to an existing customer, or a new one.
 function LinkBox({ phone, onLinked }: { phone: string; onLinked: (id: number) => void }) {
-  const [mode, setMode] = useState<'existing' | 'new'>('existing');
-  const [lastName, setLastName] = useState('');
-  const [found, setFound] = useState<Customer[]>([]);
-  const [first, setFirst] = useState('');
-  const [last, setLast] = useState('');
   const [error, setError] = useState<unknown>(null);
-
-  async function search() {
-    setFound(await api.post<Customer[]>('/customers/search', { filters: [{ field: 'last_name', value: lastName }] }));
-  }
-  async function link(body: Record<string, unknown>) {
-    try {
-      const r = await api.post<{ customer_id: number }>('/whatsapp/link', { phone, ...body });
-      onLinked(r.customer_id);
-    } catch (e) {
-      setError(e);
-    }
-  }
   return (
     <div className="card linkbox">
-      <div className="row">
-        <b>שיוך ללקוח</b>
-        <label className="check">
-          <input type="radio" checked={mode === 'existing'} onChange={() => setMode('existing')} /> לקוח קיים
-        </label>
-        <label className="check">
-          <input type="radio" checked={mode === 'new'} onChange={() => setMode('new')} /> לקוח חדש
-        </label>
-      </div>
-      {mode === 'existing' ? (
-        <>
-          <div className="row">
-            <input value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="שם משפחה" style={{ width: 200 }} />
-            <button className="secondary" onClick={search}>
-              חיפוש
-            </button>
-          </div>
-          {found.map((c) => (
-            <div key={c.id} className="row">
-              <span>
-                {customerName(c)} {c.phone && <span dir="ltr">· {fmtPhone(c.phone)}</span>}
-              </span>
-              <button className="link" onClick={() => link({ customer_id: c.id })}>
-                שיוך
-              </button>
-            </div>
-          ))}
-        </>
-      ) : (
-        <div className="row">
-          <input value={first} onChange={(e) => setFirst(e.target.value)} placeholder="שם" style={{ width: 140 }} />
-          <input value={last} onChange={(e) => setLast(e.target.value)} placeholder="שם משפחה" style={{ width: 140 }} />
-          <button onClick={() => link({ customer: { first_name: first, last_name: last } })}>יצירה ושיוך</button>
-        </div>
-      )}
+      <LinkCustomer
+        onLink={async (body) => {
+          setError(null);
+          try {
+            onLinked((await api.post<{ customer_id: number }>('/whatsapp/link', { phone, ...body })).customer_id);
+          } catch (e) {
+            setError(e);
+          }
+        }}
+      />
       <ErrorBox error={error} />
     </div>
   );

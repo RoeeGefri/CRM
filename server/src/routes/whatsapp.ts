@@ -1,16 +1,16 @@
 import { Router, type Request } from 'express';
 import { requireAdmin } from '../auth/session.js';
 import { background } from '../background.js';
-import { badRequest } from '../errors.js';
+import { AppError, badRequest } from '../errors.js';
 import { validSignature } from '../whatsapp/meta.js';
 import {
   conversation,
-  getIntegrationPublic,
   inbox,
   linkConversation,
   listTemplates,
+  hasLeads,
+  processLeads,
   processWebhook,
-  saveIntegration,
   sendMessage,
   syncTemplates,
   verifyWebhook,
@@ -25,18 +25,30 @@ whatsappWebhookRouter.get('/', async (req, res) => {
   else res.type('text/plain').send(challenge);
 });
 
-whatsappWebhookRouter.post('/', (req: Request & { rawBody?: Buffer }, res) => {
+whatsappWebhookRouter.post('/', async (req: Request & { rawBody?: Buffer }, res) => {
   if (!validSignature(req.rawBody ?? Buffer.from(''), req.get('x-hub-signature-256'))) {
     res.sendStatus(401);
     return;
   }
+  const body = req.body;
+  if (hasLeads(body)) {
+    try {
+      await processLeads(body);
+    } catch (e) {
+      console.error('meta lead', e);
+      // no connection: trying again won't help. Anything else: 500, so Meta sends it again.
+      if (!(e instanceof AppError)) {
+        res.sendStatus(500);
+        return;
+      }
+    }
+  }
   // answer Meta right away, process in the background
   res.sendStatus(200);
-  const body = req.body;
   background('whatsapp webhook', () => processWebhook(body));
 });
 
-// Screens: every logged-in user, except the connection settings and template sync (admin).
+// Screens: every logged-in user, except template sync (admin).
 export const whatsappRouter = Router();
 
 whatsappRouter.get('/inbox', async (req, res) => {
@@ -70,10 +82,4 @@ whatsappRouter.get('/templates', async (req, res) => {
 });
 whatsappRouter.post('/templates/sync', requireAdmin, async (_req, res) => {
   res.json(await syncTemplates());
-});
-whatsappRouter.get('/integration', requireAdmin, async (_req, res) => {
-  res.json(await getIntegrationPublic());
-});
-whatsappRouter.put('/integration', requireAdmin, async (req, res) => {
-  res.json(await saveIntegration(req.body ?? {}));
 });

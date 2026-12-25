@@ -24,12 +24,14 @@ import {
   CUSTOMER_DATE_FIELDS,
   CUSTOMER_FIELD_OPTIONS,
   EVENT_ONLY_ACTIONS,
-  WHATSAPP_ONLY_ACTIONS,
+  CONTACT_ONLY_ACTIONS,
   TRIGGERS,
   defaultParams,
   type Action,
   type AutomationDef,
 } from '../automationMeta';
+import { LEAD_FORM, LEAD_SOURCE } from '../types';
+import { useGraphNodes } from '../components/graphNodes';
 import type { Flow, FlowFull, UserOption } from '../types';
 
 // ---------- graph nodes ----------
@@ -152,7 +154,7 @@ export default function AutomationEditor() {
   const isEventTrigger = def?.trigger_type === 1 || def?.trigger_type === 2;
 
   // ----- graph -----
-  const { nodes, edges } = useMemo(() => {
+  const { nodes: computed, edges } = useMemo(() => {
     if (!def) return { nodes: [] as Node[], edges: [] as Edge[] };
     const acts = sorted(def.actions);
     const nodes: Node<NodeData>[] = [];
@@ -163,6 +165,8 @@ export default function AutomationEditor() {
     if (def.trigger_type === 4) trigSub = CUSTOMER_FIELD_OPTIONS.find((f) => f.value === def.field_name)?.label ?? 'בחירת שדה';
     if (def.trigger_type === 5)
       trigSub = `${CUSTOMER_DATE_FIELDS.find((f) => f.value === def.field_name)?.label ?? ''} ${def.offset_amount ?? 0} ${def.offset_unit === 1 ? 'שעות' : 'ימים'}`;
+    if (def.trigger_type === 7)
+      trigSub = [def.lead_form_type && LEAD_FORM[def.lead_form_type], def.lead_source && LEAD_SOURCE[def.lead_source]].filter(Boolean).join(' · ') || 'כל הפניות';
     if (def.trigger_type === 6 && def.new_contacts_only) trigSub = 'רק מספר שאינו מוכר';
     if (def.conditions.length) trigSub += ` · ${def.conditions.length} תנאים`;
     nodes.push({ id: 'trigger', type: 'g', position: { x: 0, y: 0 }, data: { kind: 'trigger', title: `טריגר: ${TRIGGERS[def.trigger_type]}`, subtitle: trigSub, selected: selected === 'trigger' } });
@@ -216,6 +220,7 @@ export default function AutomationEditor() {
     });
     return { nodes: withSides, edges };
   }, [def, selected, users, flowCache, flow]);
+  const { nodes, onNodesChange } = useGraphNodes(computed);
 
   const onConnect = (c: Connection) => {
     if (!def || !c.target?.startsWith('a-') || !c.source?.startsWith('a-')) return;
@@ -249,7 +254,7 @@ export default function AutomationEditor() {
         {
           seq,
           action_type: type,
-          params: defaultParams(type),
+          params: defaultParams(type, def.trigger_type),
           next_seq: null,
           on_failure: type === 10 ? null : 1,
           condition_logic: type === 10 ? 1 : null,
@@ -330,7 +335,7 @@ export default function AutomationEditor() {
   const sel = selected === 'trigger' ? null : def.actions.find((a) => a.seq === selected) ?? null;
   const seqs = sorted(def.actions).map((a) => a.seq);
   const availableActions = Object.entries(ACTIONS).filter(
-    ([k]) => (isEventTrigger || !EVENT_ONLY_ACTIONS.has(Number(k))) && (def.trigger_type === 6 || !WHATSAPP_ONLY_ACTIONS.has(Number(k))),
+    ([k]) => (isEventTrigger || !EVENT_ONLY_ACTIONS.has(Number(k))) && (def.trigger_type === 6 || def.trigger_type === 7 || !CONTACT_ONLY_ACTIONS.has(Number(k))),
   );
 
   return (
@@ -393,7 +398,7 @@ export default function AutomationEditor() {
                       const t = Number(e.target.value);
                       updateAction(sel.seq, {
                         action_type: t,
-                        params: defaultParams(t),
+                        params: defaultParams(t, def.trigger_type),
                         on_failure: t === 10 ? null : sel.on_failure ?? 1,
                         condition_logic: t === 10 ? 1 : null,
                         next_seq: t === 10 ? null : sel.next_seq,
@@ -417,6 +422,7 @@ export default function AutomationEditor() {
                   flows={flows}
                   flowCache={flowCache}
                   users={users}
+                  trigger={def.trigger_type}
                 />
                 {sel.action_type === 10 ? (
                   <>
@@ -480,7 +486,7 @@ export default function AutomationEditor() {
                 onNodeDragStop={(_e, n) => {
                   moved.current[n.id] = n.position;
                 }}
-                onNodesChange={() => {}}
+                onNodesChange={onNodesChange}
                 fitView
                 defaultEdgeOptions={{ type: 'smoothstep' }}
                 deleteKeyCode={['Delete', 'Backspace']}
@@ -584,6 +590,8 @@ function TriggerPanel({
               offset_unit: t === 5 ? 2 : null,
               conditions: t === 1 || t === 2 ? def.conditions : def.conditions.filter((c) => c.source === 1 || c.source === 9),
               new_contacts_only: t === 6 ? def.new_contacts_only : false,
+              lead_form_type: t === 7 ? def.lead_form_type : null,
+              lead_source: t === 7 ? def.lead_source : null,
             });
           }}
         >
@@ -655,6 +663,30 @@ function TriggerPanel({
           <input type="checkbox" checked={def.new_contacts_only} onChange={(e) => set({ new_contacts_only: e.target.checked })} />
           רק מספר שאינו מוכר (פונה חדש)
         </label>
+      )}
+      {def.trigger_type === 7 && (
+        <>
+          <Field label="איפה מילא">
+            <select value={def.lead_form_type ?? ''} onChange={(e) => set({ lead_form_type: Number(e.target.value) || null })}>
+              <option value="">כל הטפסים</option>
+              {Object.entries(LEAD_FORM).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="מקור">
+            <select value={def.lead_source ?? ''} onChange={(e) => set({ lead_source: Number(e.target.value) || null })}>
+              <option value="">כל המקורות</option>
+              {Object.entries(LEAD_SOURCE).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </>
       )}
       <div className="field">
         <span>תנאים להתחלת ריצה</span>

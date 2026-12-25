@@ -61,3 +61,9 @@ Questions that came up while building. Nothing here was decided in code: where a
 
 - **R1. A deactivated user's reminders.** They keep waiting and make no notification; if the user becomes active again, the overdue ones fire then. OK?
 - **R2. Canceling a reminder that already fired.** An error: only a waiting reminder can be canceled. OK?
+
+## Stage 9: leads
+
+- **L1. How the site sends its form.** The spec has no entry point for the site itself. Built `POST /api/leads/site` with a shared secret in the settings (`SITE_LEAD_SECRET`), to be called from Tal's `api/contact.js` once he approves. OK?
+- **L2. Forms on Meta that were filled without an ad** (organic). Saved as "ממומן במטא", like the spec says for every Meta form. Should they be "אחר"?
+- **L3. An existing customer without a phone.** Linking a lead to them does not save the lead's phone on the customer (a conversation does). Should it?

@@ -27,7 +27,7 @@ beforeAll(() => {
 });
 
 async function connect(a: Awaited<ReturnType<typeof adminAgent>>) {
-  const r = await a.put('/api/whatsapp/integration').send({
+  const r = await a.put('/api/integrations/1').send({
     is_active: true,
     phone_number: '+972 3 555 0000',
     phone_number_id: 'PNID',
@@ -66,7 +66,7 @@ describe('stage 6: WhatsApp', () => {
     expect(decrypt(row.access_token)).toBe('secret-token');
     await makeUser('dana@x.com');
     const u = await loginAs('dana@x.com');
-    expect((await u.get('/api/whatsapp/integration')).status).toBe(403);
+    expect((await u.get('/api/integrations/1')).status).toBe(403);
   });
 
   it('webhook verification (GET) and signature (POST)', async () => {
@@ -332,7 +332,7 @@ describe('stage 6: WhatsApp', () => {
         ],
       })
     ).body;
-    expect(auto.actions[1].params).toEqual({ first_name: '{message.name}', last_name: 'וואטסאפ', city: 'תל אביב' });
+    expect(auto.actions[1].params).toEqual({ first_name: '{message.name}', city: 'תל אביב' }); // empty last name = the channel, when it runs
     await a.post(`/api/automations/${auto.id}/active`).send({ active: true });
     const opener = (
       await a.post('/api/automations').send({

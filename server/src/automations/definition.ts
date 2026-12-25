@@ -5,7 +5,7 @@ import { AppError, badRequest, notFound } from '../errors.js';
 import { CUSTOMER_FIELDS } from '../customers/service.js';
 import { getFlowFull } from '../flows/service.js';
 
-export const TRIGGER = { EVENT_OPENED: 1, EVENT_ENTERED_STATE: 2, CUSTOMER_CREATED: 3, CUSTOMER_FIELD_CHANGED: 4, TIME: 5, WHATSAPP_RECEIVED: 6 } as const;
+export const TRIGGER = { EVENT_OPENED: 1, EVENT_ENTERED_STATE: 2, CUSTOMER_CREATED: 3, CUSTOMER_FIELD_CHANGED: 4, TIME: 5, MESSAGE_RECEIVED: 6, LEAD_RECEIVED: 7 } as const;
 export const ACTION = {
   UPDATE_CUSTOMER_FIELD: 1,
   MOVE_EVENT: 2,
@@ -74,6 +74,8 @@ export interface Automation {
   loop_ack_by_user_id: number | null;
   loop_ack_at: string | null;
   new_contacts_only: boolean;
+  lead_form_type: number | null; // trigger 7, empty = every form
+  lead_source: number | null; // trigger 7, empty = every source
 }
 export interface AutomationDef extends Automation {
   conditions: Condition[];
@@ -248,6 +250,11 @@ async function cleanDefinition(input: any): Promise<Omit<AutomationDef, 'id' | '
     offsetAmount = null;
     offsetUnit = null;
   }
+  const leadFilter = (v: unknown): number | null => {
+    const n = trigger === TRIGGER.LEAD_RECEIVED ? intOrNull(v) : null;
+    if (n !== null && ![1, 2, 3].includes(n)) throw badRequest('invalid_trigger', 'סוג טופס או מקור לא תקין');
+    return n;
+  };
   const logic = Number(input.condition_logic ?? 1);
   if (logic !== 1 && logic !== 2) throw badRequest('invalid', 'חיבור תנאים לא תקין');
   const maxSteps = Number(input.max_steps_per_run ?? 50);
@@ -307,7 +314,9 @@ async function cleanDefinition(input: any): Promise<Omit<AutomationDef, 'id' | '
     offset_unit: offsetUnit,
     condition_logic: logic,
     max_steps_per_run: maxSteps,
-    new_contacts_only: trigger === TRIGGER.WHATSAPP_RECEIVED && input.new_contacts_only === true,
+    new_contacts_only: trigger === TRIGGER.MESSAGE_RECEIVED && input.new_contacts_only === true,
+    lead_form_type: leadFilter(input.lead_form_type),
+    lead_source: leadFilter(input.lead_source),
     conditions,
     actions,
   };
@@ -367,9 +376,10 @@ export async function createAutomation(input: any): Promise<AutomationDef> {
   const id = await tx(async (db) => {
     const a = (await one<{ id: number }>(
       `INSERT INTO crm_automation (name, description, is_active, trigger_type, flow_id, state_id, field_name,
-         offset_amount, offset_unit, condition_logic, max_steps_per_run, new_contacts_only)
-       VALUES ($1,$2,FALSE,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-      [d.name, d.description, d.trigger_type, d.flow_id, d.state_id, d.field_name, d.offset_amount, d.offset_unit, d.condition_logic, d.max_steps_per_run, d.new_contacts_only],
+         offset_amount, offset_unit, condition_logic, max_steps_per_run, new_contacts_only,
+         lead_form_type, lead_source)
+       VALUES ($1,$2,FALSE,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+      [d.name, d.description, d.trigger_type, d.flow_id, d.state_id, d.field_name, d.offset_amount, d.offset_unit, d.condition_logic, d.max_steps_per_run, d.new_contacts_only, d.lead_form_type, d.lead_source],
       db,
     ))!;
     await writeParts(a.id, d, db);
@@ -430,8 +440,9 @@ export async function saveAutomation(id: number, input: any, userId: number, ack
   await tx(async (db) => {
     await db.query(
       `UPDATE crm_automation SET name=$2, description=$3, trigger_type=$4, flow_id=$5, state_id=$6, field_name=$7,
-         offset_amount=$8, offset_unit=$9, condition_logic=$10, max_steps_per_run=$11, new_contacts_only=$12 WHERE id = $1`,
-      [id, d.name, d.description, d.trigger_type, d.flow_id, d.state_id, d.field_name, d.offset_amount, d.offset_unit, d.condition_logic, d.max_steps_per_run, d.new_contacts_only],
+         offset_amount=$8, offset_unit=$9, condition_logic=$10, max_steps_per_run=$11, new_contacts_only=$12,
+         lead_form_type=$13, lead_source=$14 WHERE id = $1`,
+      [id, d.name, d.description, d.trigger_type, d.flow_id, d.state_id, d.field_name, d.offset_amount, d.offset_unit, d.condition_logic, d.max_steps_per_run, d.new_contacts_only, d.lead_form_type, d.lead_source],
     );
     if (ack) await db.query('UPDATE crm_automation SET loop_ack_by_user_id = $2, loop_ack_at = now() WHERE id = $1', [id, userId]);
     await writeParts(id, d, db);

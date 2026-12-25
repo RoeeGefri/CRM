@@ -36,6 +36,8 @@ export interface AutomationDef {
   loop_ack_by_user_id: number | null;
   loop_ack_at: string | null;
   new_contacts_only: boolean;
+  lead_form_type: number | null;
+  lead_source: number | null;
   conditions: Condition[];
   actions: Action[];
 }
@@ -47,6 +49,7 @@ export const TRIGGERS: Record<number, string> = {
   4: 'שדה בלקוח השתנה',
   5: 'מבוסס זמן',
   6: 'הודעת וואטסאפ התקבלה',
+  7: 'פנייה התקבלה',
 };
 
 export const ACTIONS: Record<number, string> = {
@@ -64,8 +67,8 @@ export const ACTIONS: Record<number, string> = {
   13: 'המתנה לתשובה',
   14: 'יצירת לקוח',
 };
-// Types that work only in trigger 6 (WhatsApp message received).
-export const WHATSAPP_ONLY_ACTIONS = new Set([14]);
+// Types that work only when a message (trigger 6) or a lead (trigger 7) started the run.
+export const CONTACT_ONLY_ACTIONS = new Set([14]);
 // Types that need an event in the run (triggers 1, 2).
 export const EVENT_ONLY_ACTIONS = new Set([2, 11]);
 
@@ -122,7 +125,7 @@ export const STEP_STATUS: Record<number, { label: string; cls: string }> = {
   4: { label: 'דולג', cls: 'gray' },
 };
 
-export function defaultParams(type: number): Record<string, any> | null {
+export function defaultParams(type: number, trigger: number): Record<string, any> | null {
   switch (type) {
     case 1:
       return { field: 'notes', value: '' };
@@ -147,11 +150,11 @@ export function defaultParams(type: number): Record<string, any> | null {
     case 13:
       return { amount: 1, unit: 'days' };
     case 14:
-      return { first_name: '{message.name}', last_name: 'וואטסאפ' };
+      return { first_name: trigger === 7 ? '{lead.name}' : '{message.name}' };
     default:
       return null;
   }
 }
 
 export const VARIABLES_HINT =
-  'משתנים: {customer.first_name} {customer.last_name} {customer.phone} {customer.email} ... {event.flow} {event.state} {owner.full_name}. בטריגר וואטסאפ: {message.phone} {message.name} {message.body}';
+  'משתנים: {customer.first_name} {customer.last_name} {customer.phone} {customer.email} ... {event.flow} {event.state} {owner.full_name}. בטריגר וואטסאפ: {message.phone} {message.name} {message.body}. בטריגר פנייה: {lead.name} {lead.phone} {lead.email} {lead.message} {lead.campaign}';

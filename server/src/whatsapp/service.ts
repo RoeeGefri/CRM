@@ -4,8 +4,11 @@ import { one, query, pool, tx, type Db } from '../db.js';
 import { AppError, badRequest, notFound } from '../errors.js';
 import { normalizePhone } from '../phone.js';
 import { createCustomer, getCustomer } from '../customers/service.js';
+import { customerByPhone } from '../customers/by-phone.js';
 import { emit } from '../hooks.js';
-import { decrypt, encrypt, fetchTemplates, sendToMeta } from './meta.js';
+import { activeConnection, INTEGRATION } from '../integrations/service.js';
+import { receiveMetaLead } from '../leads/service.js';
+import { fetchTemplates, sendToMeta } from './meta.js';
 
 export const KIND = { TEXT: 1, TEMPLATE: 2, BUTTONS: 3, MEDIA: 4, LOCATION: 5, BUTTON_PRESS: 6 } as const;
 export const STATUS = { QUEUED: 1, SENT: 2, DELIVERED: 3, READ: 4, FAILED: 5, RECEIVED: 6 } as const;
@@ -32,83 +35,6 @@ export interface Message {
   contact_name: string | null;
   created_at: string;
   status_at: string;
-}
-
-interface Integration {
-  id: number;
-  kind: number;
-  is_active: boolean;
-  phone_number: string | null;
-  phone_number_id: string | null;
-  business_account_id: string | null;
-  access_token: string | null;
-  webhook_verify_token: string | null;
-  created_at: string;
-}
-
-// ---- connection settings (crm_integration, kind 1) ----
-
-export async function getIntegration(db: Db = pool): Promise<Integration | undefined> {
-  return one<Integration>('SELECT * FROM crm_integration WHERE kind = 1', [], db);
-}
-
-// For the screen: the access token is never sent back after saving.
-export async function getIntegrationPublic() {
-  const i = await getIntegration();
-  if (!i) return null;
-  const { access_token, ...rest } = i;
-  return { ...rest, has_access_token: !!access_token };
-}
-
-export async function saveIntegration(input: Record<string, unknown>) {
-  const cur = await getIntegration();
-  const str = (k: string) => (input[k] === undefined ? (cur as any)?.[k] ?? null : String(input[k] ?? '').trim() || null);
-  const token =
-    typeof input.access_token === 'string' && input.access_token.trim()
-      ? encrypt(input.access_token.trim())
-      : cur?.access_token ?? null;
-  const phone = str('phone_number');
-  const values = [
-    input.is_active === undefined ? cur?.is_active ?? false : input.is_active === true,
-    phone ? normalizePhone(phone) : null,
-    str('phone_number_id'),
-    str('business_account_id'),
-    token,
-    str('webhook_verify_token'),
-  ];
-  if (values[0] && (!values[2] || !values[4])) {
-    throw badRequest('integration_incomplete', 'להפעלה צריך מזהה מספר ואסימון גישה');
-  }
-  if (cur) {
-    await pool.query(
-      `UPDATE crm_integration SET is_active=$2, phone_number=$3, phone_number_id=$4, business_account_id=$5,
-         access_token=$6, webhook_verify_token=$7 WHERE id = $1`,
-      [cur.id, ...values],
-    );
-  } else {
-    await pool.query(
-      `INSERT INTO crm_integration (kind, is_active, phone_number, phone_number_id, business_account_id, access_token, webhook_verify_token)
-       VALUES (1, $1, $2, $3, $4, $5, $6)`,
-      values,
-    );
-  }
-  return getIntegrationPublic();
-}
-
-async function activeConnection(): Promise<{ token: string; phoneNumberId: string; wabaId: string | null }> {
-  const i = await getIntegration();
-  if (!i || !i.is_active || !i.access_token || !i.phone_number_id) {
-    throw new AppError(400, 'no_connection', 'אין חיבור וואטסאפ פעיל');
-  }
-  return { token: decrypt(i.access_token), phoneNumberId: i.phone_number_id, wabaId: i.business_account_id };
-}
-
-// ---- customers by phone (Q14) ----
-
-// The customer for a phone: the most recently created one, and whether more than one has it.
-export async function customerByPhone(phone: string, db: Db = pool): Promise<{ id: number | null; several: boolean }> {
-  const rows = await query<{ id: number }>('SELECT id FROM crm_customer WHERE phone = $1 ORDER BY created_at DESC, id DESC', [phone], db);
-  return { id: rows[0]?.id ?? null, several: rows.length > 1 };
 }
 
 // ---- 24 hour window ----
@@ -151,7 +77,7 @@ export async function sendMessage(input: SendInput): Promise<Message> {
     customerId = (await customerByPhone(phone)).id;
   }
   if (!phone) throw badRequest('no_phone', 'אין מספר טלפון');
-  const conn = await activeConnection();
+  const conn = await activeConnection(INTEGRATION.WHATSAPP);
 
   let kind: number;
   let body: string | null = null;
@@ -221,7 +147,7 @@ export async function sendMessage(input: SendInput): Promise<Message> {
     [customerId, input.event_id ?? null, phone, kind, body, templateId, mediaUrl, input.sent_by_user_id ?? null, input.run_step_id ?? null],
   ))!;
   try {
-    const externalId = await sendToMeta(conn.token, conn.phoneNumberId, payload);
+    const externalId = await sendToMeta(conn.token, conn.phone_number_id!, payload);
     return (await one<Message>(
       "UPDATE crm_message SET external_id = $2, status = 2, status_at = now() WHERE id = $1 AND status = 1 RETURNING *",
       [msg.id, externalId],
@@ -242,6 +168,20 @@ const inboundListeners: InboundListener[] = [];
 const statusListeners: StatusListener[] = [];
 export const onInbound = (f: InboundListener) => inboundListeners.push(f);
 export const onStatus = (f: StatusListener) => statusListeners.push(f);
+
+// Leads from Meta's ad forms, in the same webhook. These are handled before Meta gets its answer:
+// the webhook brings only an id, so if the details can't be fetched the caller answers 500 and Meta tries again.
+export const hasLeads = (body: any): boolean =>
+  (body?.entry ?? []).some((e: any) => (e?.changes ?? []).some((c: any) => c?.field === 'leadgen'));
+
+export async function processLeads(body: any): Promise<void> {
+  for (const entry of body?.entry ?? []) {
+    for (const change of entry?.changes ?? []) {
+      const id = change?.field === 'leadgen' ? change.value?.leadgen_id : null;
+      if (id) await receiveMetaLead(String(id));
+    }
+  }
+}
 
 // קליטת webhook: called after the signature was checked and Meta got its 200.
 export async function processWebhook(body: any): Promise<void> {
@@ -436,9 +376,9 @@ export async function listTemplates(onlyApproved = false) {
 
 // סנכרון תבניות: pulls the templates from Meta (they are created in Meta's own screens).
 export async function syncTemplates() {
-  const conn = await activeConnection();
-  if (!conn.wabaId) throw badRequest('no_waba', 'חסר מזהה החשבון העסקי');
-  const remote = await fetchTemplates(conn.token, conn.wabaId);
+  const conn = await activeConnection(INTEGRATION.WHATSAPP);
+  if (!conn.business_account_id) throw badRequest('no_waba', 'חסר מזהה החשבון העסקי');
+  const remote = await fetchTemplates(conn.token, conn.business_account_id);
   const CAT: Record<string, number> = { MARKETING: 1, UTILITY: 2, AUTHENTICATION: 3 };
   const ST: Record<string, number> = { APPROVED: 2, REJECTED: 3 };
   await tx(async (db) => {
@@ -462,7 +402,8 @@ export async function syncTemplates() {
 
 // GET verification of the webhook URL by Meta.
 export async function verifyWebhook(mode: unknown, token: unknown, challenge: unknown): Promise<string | null> {
-  const i = await getIntegration();
-  if (mode === 'subscribe' && i?.webhook_verify_token && token === i.webhook_verify_token) return String(challenge ?? '');
-  return null;
+  if (mode !== 'subscribe' || typeof token !== 'string' || !token) return null;
+  // one address for WhatsApp, Instagram and Facebook; each connection has its own verify token
+  const ok = await one('SELECT 1 FROM crm_integration WHERE kind IN (1, 2, 3) AND webhook_verify_token = $1', [token]);
+  return ok ? String(challenge ?? '') : null;
 }

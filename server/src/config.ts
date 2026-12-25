@@ -25,6 +25,8 @@ export const config = {
   // Secret for POST /api/worker/tick (the once-a-minute call that replaces the server's timers on Vercel).
   // Empty = the endpoint is off.
   cronSecret: env.CRON_SECRET ?? '',
+  // Secret for POST /api/leads/site (the site's server sends its form here). Empty = the endpoint is off.
+  siteLeadSecret: env.SITE_LEAD_SECRET ?? '',
   // Most connections each server instance keeps open (keep it small on Vercel + Supabase pooler).
   pgPoolMax: Number(env.PG_POOL_MAX ?? 10),
   // Time zone for time-based triggers (a birthday starts at local midnight).

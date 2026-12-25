@@ -12,6 +12,7 @@ export default function ActionParams({
   flows,
   flowCache,
   users,
+  trigger,
 }: {
   action: Action;
   onChange: (p: Record<string, any>) => void;
@@ -19,6 +20,7 @@ export default function ActionParams({
   flows: Flow[];
   flowCache: Record<number, FlowFull>;
   users: UserOption[];
+  trigger: number; // the automation's trigger type
 }) {
   const p = action.params ?? {};
   const set = (k: string, v: unknown) => onChange({ ...p, [k]: v });
@@ -219,19 +221,19 @@ export default function ActionParams({
     case 14:
       return (
         <>
-          <div className="small muted">יוצרת לקוח מההודעה שהפעילה את הריצה: הטלפון מההודעה, וכל ההודעות מהמספר משויכות אליו. נכשלת אם לריצה כבר יש לקוח (אפשר לשים לפניה תנאי ״יש לקוח״).</div>
+          <div className="small muted">{trigger === 7 ? 'יוצרת לקוח מהפנייה שהפעילה את הריצה: הטלפון והמייל מהפנייה, והפנייה משויכת אליו.' : 'יוצרת לקוח מההודעה שהפעילה את הריצה: הטלפון מההודעה, וכל ההודעות מהמספר משויכות אליו.'} נכשלת אם לריצה כבר יש לקוח (אפשר לשים לפניה תנאי ״יש לקוח״).</div>
           <Field label="שם פרטי">
-            <input value={p.first_name ?? ''} onChange={(e) => set('first_name', e.target.value)} placeholder="{message.name}" />
+            <input value={p.first_name ?? ''} onChange={(e) => set('first_name', e.target.value)} placeholder={trigger === 7 ? '{lead.name}' : '{message.name}'} />
           </Field>
           <Field label="שם משפחה">
-            <input value={p.last_name ?? ''} onChange={(e) => set('last_name', e.target.value)} placeholder="וואטסאפ" />
+            <input value={p.last_name ?? ''} onChange={(e) => set('last_name', e.target.value)} placeholder={trigger === 7 ? 'פנייה' : 'וואטסאפ'} />
           </Field>
           {CUSTOMER_FIELD_OPTIONS.filter((f) => !['id', 'created_at', 'updated_at', 'first_name', 'last_name', 'phone'].includes(f.value)).map((f) => (
             <Field key={f.value} label={f.label}>
               <input value={p[f.value] ?? ''} onChange={(e) => set(f.value, e.target.value)} />
             </Field>
           ))}
-          <div className="small muted">שם פרטי ריק: מספר הטלפון. {'{message.name}'} = שם הפרופיל בוואטסאפ.</div>
+          <div className="small muted">שם פרטי ריק: מספר הטלפון. {trigger === 7 ? '' : '{message.name} = שם הפרופיל.'}</div>
           {hint}
         </>
       );

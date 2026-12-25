@@ -78,3 +78,11 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 ### Stage 7: reminders
 - Table `crm_reminder`, `crm_notification.reminder_id` (migration 010). Functions: add, update, cancel, my reminders, fire due reminders (every minute; on Vercel inside `POST /api/worker/tick`).
 - Screens: תזכורות (menu), "התזכורות שלי" on the customer page and the event page. A click on a plain reminder's notification opens the reminder.
+
+### Stage 9: leads
+- Table `crm_lead`, `crm_automation.lead_form_type / lead_source`, `crm_automation_run.lead_id`, `crm_integration` kinds 1 to 4 + `account_id` (migration 011).
+- Intake: `POST /api/leads/google` (checked by the key of connection 4; test leads are answered but not saved), Meta's `leadgen` in the existing webhook (details fetched with the Facebook connection's token; a failed fetch answers 500 so Meta sends it again), `POST /api/leads/site` for the site's server (`SITE_LEAD_SECRET`, off when empty).
+- Automations: trigger 7 (by form and source), `{lead.*}` variables, action 14 also creates a customer from a lead.
+- Screens: פניות, leads on the customer page, חיבורים (all connections in one admin screen, replaces the WhatsApp settings screen).
+- Fake leads for testing: the "פניית ניסיון" button, only where the dev login works (localhost).
+- Fixed: the automation graph (and the flow picture) sometimes stayed empty.

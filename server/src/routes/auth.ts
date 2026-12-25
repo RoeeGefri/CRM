@@ -19,7 +19,7 @@ export function isLocalRequest(req: Request): boolean {
   if (!LOCAL_HOST.test(req.headers.host ?? '')) return false;
   return !FORWARDED.some((h) => req.headers[h] !== undefined);
 }
-const devLoginAllowed = (req: Request) => config.devLogin && isLocalRequest(req);
+export const devLoginAllowed = (req: Request) => config.devLogin && isLocalRequest(req);
 
 // What the login screen needs to know.
 authRouter.get('/config', (req, res) => {

@@ -23,6 +23,7 @@ import {
   STEP,
 } from '../automations/engine.js';
 import { CUSTOMER_FIELDS } from '../customers/service.js';
+import { getLead, linkLead } from '../leads/service.js';
 import { linkConversation, onInbound, onStatus, sendMessage, STATUS } from './service.js';
 
 const UNIT_MS: Record<string, number> = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 };
@@ -32,7 +33,7 @@ let registered = false;
 export function registerWhatsAppAutomations() {
   if (registered) return;
   registered = true;
-  ENABLED_TRIGGERS.add(TRIGGER.WHATSAPP_RECEIVED);
+  ENABLED_TRIGGERS.add(TRIGGER.MESSAGE_RECEIVED);
   ENABLED_ACTIONS.add(ACTION.WHATSAPP);
   ENABLED_ACTIONS.add(ACTION.WAIT_FOR_REPLY);
   ENABLED_ACTIONS.add(ACTION.CREATE_CUSTOMER);
@@ -72,10 +73,12 @@ export function registerWhatsAppAutomations() {
       return { amount, unit: p.unit };
     }
     if (type === ACTION.CREATE_CUSTOMER) {
-      need(a.trigger_type === TRIGGER.WHATSAPP_RECEIVED, 'יצירת לקוח רק בטריגר 6 (הודעת וואטסאפ התקבלה)');
-      const out: Record<string, string> = { first_name: '{message.name}', last_name: 'וואטסאפ' };
+      const fromLead = a.trigger_type === TRIGGER.LEAD_RECEIVED;
+      need(fromLead || a.trigger_type === TRIGGER.MESSAGE_RECEIVED, 'יצירת לקוח רק בטריגר 6 (הודעה התקבלה) או 7 (פנייה התקבלה)');
+      // an empty last name gets its default when the action runs: the channel, or "פנייה"
+      const out: Record<string, string> = { first_name: fromLead ? '{lead.name}' : '{message.name}' };
       for (const f of CUSTOMER_FIELDS) {
-        if (f === 'phone') continue; // always the phone of the message
+        if (f === 'phone') continue; // always the phone of the message or the lead
         if (p[f] !== undefined && p[f] !== null && String(p[f]).trim() !== '') out[f] = String(p[f]);
       }
       return out;
@@ -83,16 +86,25 @@ export function registerWhatsAppAutomations() {
     throw badRequest('invalid_action', 'סוג פעולה לא זמין');
   });
 
-  // action 14: create a customer from the message that fired the run. It becomes the run's customer.
+  // action 14: create a customer from the message or the lead that fired the run. It becomes the run's customer.
   addActionExecutor(ACTION.CREATE_CUSTOMER, async (action, ctx) => {
     if (ctx.customer) throw new Error('לריצה כבר יש לקוח');
+    const values: Record<string, string> = {};
+    for (const [k, v] of Object.entries(action.params ?? {})) {
+      const text = (await renderText(String(v), ctx)).trim();
+      if (text) values[k] = text;
+    }
+    if (ctx.extra?.leadId) {
+      const lead = await getLead(ctx.extra.leadId);
+      values.first_name ??= lead.name ?? lead.phone ?? lead.email ?? '';
+      values.last_name ??= 'פנייה';
+      return { customerId: (await linkLead(lead.id, { customer: values })).customer_id };
+    }
     const id = ctx.extra?.messageId;
     const msg = id ? await one<{ phone: string }>('SELECT phone FROM crm_message WHERE id = $1', [id]) : undefined;
-    if (!msg) throw new Error('אין הודעה בריצה');
-    const values: Record<string, string> = {};
-    for (const [k, v] of Object.entries(action.params ?? {})) values[k] = (await renderText(String(v), ctx)).trim();
-    if (!values.first_name) values.first_name = msg.phone;
-    if (!values.last_name) values.last_name = 'וואטסאפ';
+    if (!msg) throw new Error('אין הודעה או פנייה בריצה');
+    values.first_name ??= msg.phone;
+    values.last_name ??= 'וואטסאפ';
     const { customer_id } = await linkConversation(msg.phone, { customer: values });
     return { customerId: customer_id };
   });
@@ -154,7 +166,7 @@ export function registerWhatsAppAutomations() {
   addHookHandler(async (e) => {
     if (e.type !== 'message.received') return null;
     const automations = (
-      await query<Automation>('SELECT * FROM crm_automation WHERE is_active AND trigger_type = $1 ORDER BY id', [TRIGGER.WHATSAPP_RECEIVED])
+      await query<Automation>('SELECT * FROM crm_automation WHERE is_active AND trigger_type = $1 ORDER BY id', [TRIGGER.MESSAGE_RECEIVED])
     ).filter((a) => !a.new_contacts_only || e.isNewContact);
     return { automations, customerId: e.customerId, eventId: null, extra: { messageId: e.messageId } };
   });
@@ -162,7 +174,7 @@ export function registerWhatsAppAutomations() {
   // after a restart: the message that fired a trigger-6 run = the last inbound message of the customer before the run
   setExtraLoader(async (run) => {
     const a = await one<{ trigger_type: number }>('SELECT trigger_type FROM crm_automation WHERE id = $1', [run.automation_id]);
-    if (a?.trigger_type !== TRIGGER.WHATSAPP_RECEIVED) return undefined;
+    if (a?.trigger_type !== TRIGGER.MESSAGE_RECEIVED) return undefined;
     // a run with no customer (unknown number): the last unassigned inbound message before the run
     const m = await one<{ id: number }>(
       `SELECT id FROM crm_message WHERE customer_id IS NOT DISTINCT FROM $1 AND direction = 1

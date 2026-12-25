@@ -32,6 +32,18 @@ export async function sendToMeta(token: string, phoneNumberId: string, payload: 
   return id;
 }
 
+// The details of a lead from an ad form. The campaign needs an extra permission on the ad account,
+// so if Meta refuses it the lead is fetched without it.
+export async function fetchLead(token: string, leadgenId: string): Promise<any> {
+  const id = encodeURIComponent(leadgenId);
+  try {
+    return await call(token, 'GET', `${id}?fields=field_data,campaign_id,campaign_name`);
+  } catch (e) {
+    if (!(e instanceof MetaError)) throw e;
+    return call(token, 'GET', `${id}?fields=field_data`);
+  }
+}
+
 export async function fetchTemplates(token: string, wabaId: string): Promise<any[]> {
   const out: any[] = [];
   let path = `${wabaId}/message_templates?limit=100`;

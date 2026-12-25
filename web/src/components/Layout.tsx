@@ -8,10 +8,12 @@ export const NAV: { to: string; label: string; admin?: boolean }[] = [
   { to: '/customers', label: 'לקוחות' },
   { to: '/events', label: 'אירועים' },
   { to: '/board', label: 'לוח אירועים' },
+  { to: '/leads', label: 'פניות' },
   { to: '/reminders', label: 'תזכורות' },
   { to: '/whatsapp', label: 'וואטסאפ' },
   { to: '/flows', label: 'סדרות', admin: true },
   { to: '/automations', label: 'אוטומציות', admin: true },
+  { to: '/connections', label: 'חיבורים', admin: true },
   { to: '/users', label: 'משתמשים', admin: true },
 ];
 
