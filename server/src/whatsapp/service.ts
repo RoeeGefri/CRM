@@ -355,9 +355,9 @@ export async function receiveMessage(m: any, contactName: string | null = null):
 async function receiveChatEvent(channel: number, e: any): Promise<void> {
   const sender = e?.sender?.id;
   if (e?.message || e?.postback) {
-    // an echo is a copy of what the business sent; the spec has no entry for it on these channels (QUESTIONS.md M1)
-    if (e.message?.is_echo || e.message?.is_deleted) return;
-    await receiveChatMessage(channel, e);
+    if (e.message?.is_deleted) return;
+    if (e.message?.is_echo) await receiveChatEcho(channel, e);
+    else await receiveChatMessage(channel, e);
   } else if (e?.delivery) {
     for (const mid of e.delivery.mids ?? []) await updateStatus(mid, 'delivered', null);
   } else if (e?.read) {
@@ -374,6 +374,20 @@ async function receiveChatEvent(channel: number, e: any): Promise<void> {
   }
 }
 
+// What an Instagram / Facebook message carries (shared by inbound messages and echoes).
+function chatContent(e: any): { kind: number; body: string; mediaUrl: string | null; button: string | null } {
+  const m = e.message ?? {};
+  if (e.postback || m.quick_reply) {
+    const button = e.postback?.payload ?? m.quick_reply?.payload ?? e.postback?.title ?? null;
+    return { kind: KIND.BUTTON_PRESS, body: e.postback?.title ?? m.text ?? button ?? '', mediaUrl: null, button };
+  }
+  if (m.attachments?.length) {
+    const a = m.attachments[0];
+    return { kind: KIND.MEDIA, body: m.text ?? `[${a?.type ?? 'attachment'}]`, mediaUrl: a?.payload?.url ?? null, button: null };
+  }
+  return { kind: KIND.TEXT, body: m.text ?? '[הודעה שלא נתמכת]', mediaUrl: null, button: null };
+}
+
 // קליטת הודעה נכנסת from Instagram or Facebook. The customer is found by the sender id.
 // name = the sender's name when it is already known; otherwise Meta is asked for it once.
 export async function receiveChatMessage(channel: number, e: any, name: string | null = null): Promise<Message | null> {
@@ -381,21 +395,7 @@ export async function receiveChatMessage(channel: number, e: any, name: string |
   const mid = e?.message?.mid ?? e?.postback?.mid;
   if (!senderId || !mid) return null;
   const m = e.message ?? {};
-  let kind: number = KIND.TEXT;
-  let body: string | null = m.text ?? null;
-  let mediaUrl: string | null = null;
-  let button: string | null = null;
-  if (e.postback || m.quick_reply) {
-    kind = KIND.BUTTON_PRESS;
-    button = e.postback?.payload ?? m.quick_reply?.payload ?? e.postback?.title ?? null;
-    body = e.postback?.title ?? m.text ?? button;
-  } else if (m.attachments?.length) {
-    const a = m.attachments[0];
-    kind = KIND.MEDIA;
-    mediaUrl = a?.payload?.url ?? null;
-    body ??= `[${a?.type ?? 'attachment'}]`;
-  }
-  body ??= '[הודעה שלא נתמכת]';
+  const { kind, body, mediaUrl, button } = chatContent(e);
   const customerId = await customerBySender(channel, senderId);
   const replyTo = m.reply_to?.mid
     ? (await one<{ id: number }>('SELECT id FROM crm_message WHERE external_id = $1', [m.reply_to.mid]))?.id ?? null
@@ -428,6 +428,33 @@ export async function receiveChatMessage(channel: number, e: any, name: string |
   for (const l of inboundListeners) await l(msg);
   await emit({ type: 'message.received', messageId: msg.id, customerId, channel, isNewContact: customerId === null });
   return msg;
+}
+
+// קליטת הודעה שנשלחה מהאפליקציה: an answer someone wrote in the Instagram / Facebook app itself. Meta sends a
+// copy of it, saved like the WhatsApp one below: outgoing, no sender and no run step, starts nothing, opens no window.
+export async function receiveChatEcho(channel: number, e: any): Promise<Message | null> {
+  const mid = e?.message?.mid;
+  const to = e?.recipient?.id ? String(e.recipient.id) : ''; // in an echo the customer is the recipient
+  if (!mid || !to) return null;
+  if (await one('SELECT 1 FROM crm_message WHERE external_id = $1', [mid])) return null;
+  const { kind, body, mediaUrl } = chatContent(e);
+  // Meta also copies what we send from here, sometimes before its answer to the sending itself arrives.
+  // Then the message is already saved and only waits for its id.
+  const own = await one<Message>(
+    `UPDATE crm_message SET external_id = $4, status = 2, status_at = now()
+     WHERE id = (SELECT id FROM crm_message WHERE channel = $1 AND sender_id = $2 AND direction = 2 AND status = 1
+                   AND external_id IS NULL AND body = $3 AND created_at > now() - interval '5 minutes' ORDER BY id LIMIT 1)
+     RETURNING *`,
+    [channel, to, body, mid],
+  );
+  if (own) return null;
+  const ts = e.timestamp ? new Date(Number(e.timestamp)) : new Date();
+  const msg = await one<Message>(
+    `INSERT INTO crm_message (customer_id, channel, direction, sender_id, kind, body, media_url, external_id, status, created_at, status_at)
+     VALUES ($1, $2, 2, $3, $4, $5, $6, $7, 2, $8, $8) ON CONFLICT (external_id) DO NOTHING RETURNING *`,
+    [await customerBySender(channel, to), channel, to, kind, body, mediaUrl, mid, ts],
+  );
+  return msg ?? null;
 }
 
 // קליטת הודעה שנשלחה מהטלפון (Coexistence: smb_message_echoes). Saved as an outgoing message with

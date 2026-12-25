@@ -105,7 +105,7 @@ export function FakeLead({ onDone }: { onDone: () => void }) {
 }
 
 export function FakeMessage({ onDone }: { onDone: () => void }) {
-  const [f, setF] = useState({ channel: 2, from: 'test-instagram-1', name: 'דני כהן', text: 'היי, אשמח לפרטים' });
+  const [f, setF] = useState({ channel: 2, from: 'test-instagram-1', name: 'דני כהן', text: 'היי, אשמח לפרטים', echo: false });
   const set = (k: string, v: unknown) => setF({ ...f, [k]: v });
   return (
     <DevButton label="הודעת ניסיון" url="/dev/message" body={f} onDone={onDone}>
@@ -125,7 +125,7 @@ export function FakeMessage({ onDone }: { onDone: () => void }) {
             ))}
           </select>
         </Field>
-        <Field label={f.channel === 1 ? 'טלפון השולח' : 'מזהה השולח (כל טקסט)'}>
+        <Field label={f.channel === 1 ? 'טלפון הלקוח' : 'מזהה הלקוח (כל טקסט)'}>
           <input dir="ltr" value={f.from} onChange={(e) => set('from', e.target.value)} />
         </Field>
         <Field label="שם הפרופיל">
@@ -135,6 +135,10 @@ export function FakeMessage({ onDone }: { onDone: () => void }) {
       <Field label="ההודעה">
         <textarea value={f.text} onChange={(e) => set('text', e.target.value)} />
       </Field>
+      <label className="check">
+        <input type="checkbox" checked={f.echo} onChange={(e) => set('echo', e.target.checked)} />
+        אנחנו כתבנו אותה ללקוח, ישירות מהאפליקציה
+      </label>
     </DevButton>
   );
 }

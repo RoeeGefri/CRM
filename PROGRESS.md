@@ -92,4 +92,5 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 - The same webhook address serves the three channels. Inbound messages, delivered / read, text answers inside the 24h window (each channel by itself), linking a sender to a customer.
 - Trigger 6 "הודעה התקבלה" by channel; action 14 works from every channel.
 - Screens: the inbox is now הודעות (all channels in one conversation per customer, with a choice of where to answer), Instagram and Facebook in חיבורים, a "הודעת ניסיון" button for fake messages (localhost only).
+- Answers written in the Instagram / Facebook apps are saved as outgoing ("📱 מהאפליקציה"). On Facebook this needs the webhook field `message_echoes`; on Instagram it is part of `messages`.
 - Checked against a fake Meta only. Sending and receiving with the real Instagram / Facebook still has to be tried once they are connected.

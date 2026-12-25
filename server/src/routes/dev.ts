@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { AppError, badRequest } from '../errors.js';
 import { normalizePhone } from '../phone.js';
 import { receiveLead } from '../leads/service.js';
-import { CHANNEL, receiveChatMessage, receiveMessage } from '../whatsapp/service.js';
+import { CHANNEL, receiveChatEcho, receiveChatMessage, receiveEcho, receiveMessage } from '../whatsapp/service.js';
 import { devLoginAllowed } from './auth.js';
 
 // Fake leads and messages, to try the screens and the automations without Google and Meta.
@@ -29,7 +29,8 @@ devRouter.post('/lead', async (req, res) => {
   );
 });
 
-// from = a phone on WhatsApp, any id on Instagram and Facebook
+// from = the customer: a phone on WhatsApp, any id on Instagram and Facebook.
+// echo = the business wrote it to them, in the phone / the Instagram or Facebook app.
 devRouter.post('/message', async (req, res) => {
   const b = req.body ?? {};
   const channel = Number(b.channel);
@@ -37,9 +38,16 @@ devRouter.post('/message', async (req, res) => {
   const text = String(b.text ?? '');
   const from = String(b.from ?? '').trim();
   if (!from || !text.trim()) throw badRequest('required', 'חסר שולח או טקסט');
-  const msg =
-    channel === CHANNEL.WHATSAPP
-      ? await receiveMessage({ id, from: normalizePhone(from), type: 'text', text: { body: text } }, b.name || null)
-      : await receiveChatMessage(channel, { sender: { id: from }, message: { mid: id, text } }, b.name || null);
+  let msg;
+  if (channel === CHANNEL.WHATSAPP) {
+    const m = { id, type: 'text', text: { body: text } };
+    const phone = normalizePhone(from);
+    msg = b.echo ? await receiveEcho({ ...m, to: phone }) : await receiveMessage({ ...m, from: phone }, b.name || null);
+  } else {
+    const message = { mid: id, text };
+    msg = b.echo
+      ? await receiveChatEcho(channel, { recipient: { id: from }, message })
+      : await receiveChatMessage(channel, { sender: { id: from }, message }, b.name || null);
+  }
   res.status(201).json(msg);
 });

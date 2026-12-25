@@ -55,12 +55,11 @@ describe('stage 8: Instagram and Facebook', () => {
     expect((await verify('nope')).status).toBe(403);
   });
 
-  it('inbound: unassigned with the name from Meta, duplicates and echoes skipped, a missing name is fine', async () => {
+  it('inbound: unassigned with the name from Meta, duplicates skipped, a missing name is fine', async () => {
     const a = await adminAgent();
     await connect(a);
     await ig('IG1', 'm1', 'היי');
     await ig('IG1', 'm1', 'היי');
-    await hook('instagram', { sender: { id: 'IGACC' }, recipient: { id: 'IG1' }, message: { mid: 'm2', text: 'מאיתנו', is_echo: true } });
     await fb('FB9', 'm3', 'שלום'); // Meta gives no name for FB9
     const all = await messages();
     expect(all).toHaveLength(2);
@@ -134,6 +133,45 @@ describe('stage 8: Instagram and Facebook', () => {
     // no active connection
     await a.put('/api/integrations/3').send({ is_active: false });
     expect((await send({ channel: 3, sender_id: 'FB1' })).body.error).toBe('no_connection');
+  });
+
+  it('an answer written in the Instagram / Facebook app is saved as outgoing, starts nothing, opens no window', async () => {
+    const a = await adminAgent();
+    await connect(a);
+    const auto = (await a.post('/api/automations').send({ name: 'x', trigger_type: 6, actions: [{ seq: 1, action_type: 7, params: { user: 1, text: 'x' } }] })).body;
+    await a.post(`/api/automations/${auto.id}/active`).send({ active: true });
+    const echo = (object: string, to: string, mid: string, text: string) =>
+      hook(object, { sender: { id: 'BIZ' }, recipient: { id: to }, timestamp: Date.now(), message: { mid, text, is_echo: true } });
+    const dani = (await a.post('/api/customers').send({ first_name: 'דני', last_name: 'כהן' })).body;
+    await pool.query("UPDATE crm_customer SET instagram_id = 'IG1' WHERE id = $1", [dani.id]);
+    await echo('instagram', 'IG1', 'e1', 'בדרך');
+    await echo('instagram', 'IG1', 'e1', 'בדרך'); // sent twice by Meta
+    await echo('page', 'FB1', 'e2', 'שלום');
+    const all = await messages();
+    expect(all.map((m) => [m.channel, m.direction, m.sender_id, m.customer_id, m.status, m.sent_by_user_id])).toEqual([
+      [2, 2, 'IG1', dani.id, 2, null],
+      [3, 2, 'FB1', null, 2, null],
+    ]);
+    expect((await pool.query('SELECT 1 FROM crm_automation_run')).rows).toHaveLength(0);
+    expect((await a.post('/api/whatsapp/send').send({ channel: 3, sender_id: 'FB1', kind: 'text', text: 'x' })).body.error).toBe('window_closed');
+  });
+
+  it('the copy of a message sent from the CRM is not saved again, also when it comes before the answer', async () => {
+    const a = await adminAgent();
+    await connect(a);
+    await ig('IG1', 'm1', 'היי');
+    const copy = (mid: string) =>
+      hook('instagram', { sender: { id: 'IGACC' }, recipient: { id: 'IG1' }, timestamp: Date.now(), message: { mid, text: 'תשובה', is_echo: true } });
+    const send = () => a.post('/api/whatsapp/send').send({ channel: 2, sender_id: 'IG1', kind: 'text', text: 'תשובה' });
+    const first = (await send()).body;
+    await copy(first.external_id);
+    expect(await messages()).toHaveLength(2);
+    setMetaFetch((async () => {
+      await copy('early');
+      return new Response(JSON.stringify({ message_id: 'early' }));
+    }) as any);
+    expect((await send()).body).toMatchObject({ status: 2, external_id: 'early', sent_by_user_id: 1 });
+    expect(await messages()).toHaveLength(3);
   });
 
   it('delivered and read, also when Facebook gives only a time', async () => {

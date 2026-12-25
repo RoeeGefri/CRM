@@ -240,7 +240,7 @@ function Conversation({ target, onChanged, onLinked }: { target: Target; onChang
               {m.body}
             </div>
             <div className="meta">
-              {m.channel === 1 && m.direction === 2 && !m.sent_by_user_id && !m.run_step_id && <span className="from-phone">📱 מהטלפון · </span>}
+              {m.direction === 2 && !m.sent_by_user_id && !m.run_step_id && <span className="from-phone">📱 {m.channel === 1 ? 'מהטלפון' : 'מהאפליקציה'} · </span>}
               {data.channels.length > 1 && <span>{CHANNEL[m.channel]} · </span>}
               {fmtDateTime(m.created_at)} {m.direction === 2 && STATUS_ICON[m.status]}
               {m.error && <span title={m.error}> · {m.error}</span>}

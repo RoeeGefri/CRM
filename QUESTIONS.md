@@ -71,7 +71,7 @@ Questions that came up while building. Nothing here was decided in code: where a
 
 ## Stage 8: Instagram and Facebook
 
-- **M1. Answers written in the Instagram / Facebook apps.** Meta sends a copy of them, like the WhatsApp phone echo, but the spec describes only WhatsApp, so they are skipped and the conversation here misses them. Save them too?
+- **M1 (decided by roee 2026-12-25).** Answers written in the Instagram / Facebook apps are saved here too, like the WhatsApp phone echo.
 - **M2. Two Instagram accounts of the same person.** A customer holds one Instagram id and one Facebook id, so linking a second account to the same customer is an error. OK?
 - **M3. Text only.** On Instagram and Facebook the CRM sends text; buttons and files are not built.
 - **M4. Wait for reply (action 13).** A reply in any channel resumes the run, also when the question was sent on WhatsApp. OK?
