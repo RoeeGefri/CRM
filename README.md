@@ -38,11 +38,15 @@ Open http://localhost:5173.
 - **Dev login** (localhost only): with `DEV_LOGIN=true` in `.env`, the login screen has an email box. Type the email of an existing active user. It never works when `NODE_ENV=production`.
 - **Google login**: create an OAuth Client ID (type "Web application") in Google Cloud Console, add `http://localhost:5173` to "Authorized JavaScript origins", and put the Client ID in `GOOGLE_CLIENT_ID` in `.env`.
 
+## Trying it without Google and Meta
+
+With the dev login on (`DEV_LOGIN=true`, localhost), the screens פניות and הודעות have a 🧪 button that makes a fake lead or a fake message on any channel. It goes through the same code as a real one: the customer is matched and automations run. Answering needs a real connection (חיבורים).
+
 ## WhatsApp (optional)
 
 1. Create a Meta app with the WhatsApp product (a free test number is included).
 2. Put the App Secret in `META_APP_SECRET` and a random string in `ENCRYPTION_KEY` in `.env`.
-3. In the CRM: וואטסאפ > הגדרות. Enter the phone number ID, WhatsApp Business Account ID, access token and a verify token of your choice.
+3. In the CRM: חיבורים > וואטסאפ. Enter the phone number ID, WhatsApp Business Account ID, access token and a verify token of your choice.
 4. Meta needs a public https webhook. On localhost run a tunnel (e.g. `ngrok http 5173`) and set `https://<tunnel>/api/whatsapp/webhook` with the same verify token in Meta. Subscribe to the `messages` field.
 5. Press "סנכרון מ-Meta" to load approved templates.
 
