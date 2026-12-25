@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
 import FlowGraph from '../components/FlowGraph';
+import ReminderList from '../components/ReminderList';
 import { ErrorBox, PageHead } from '../components/ui';
 import { fmtDate, fmtDateTime } from '../format';
 import type { EventRow, FlowFull, FlowState, HistoryRow, UserOption } from '../types';
@@ -118,6 +119,10 @@ export default function EventPage() {
           <FlowGraph flow={flow} highlight={ev.current_state_id} height={260} />
         </div>
       )}
+
+      <div className="section">
+        <ReminderList heading={<h3>התזכורות שלי</h3>} links={{ customer: { id: ev.customer_id, name: ev.customer_name }, eventId: ev.id }} />
+      </div>
 
       <div className="section">
         <h3>היסטוריה</h3>

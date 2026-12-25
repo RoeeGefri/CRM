@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { tick } from '../automations/engine.js';
 
-// POST /api/worker/tick: runs time-based triggers, timed-out waits and due steps once.
+// POST /api/worker/tick: fires due reminders, runs time-based triggers, timed-out waits and due steps once.
 // Called every minute by a scheduler (Supabase pg_cron) where no server runs all the time (Vercel).
 // Needs "Authorization: Bearer <CRON_SECRET>"; without CRON_SECRET set the endpoint does not exist.
 export const workerRouter = Router();

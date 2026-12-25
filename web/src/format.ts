@@ -20,3 +20,9 @@ export function fmtPhone(v: string | null | undefined): string {
 }
 
 export const customerName = (c: { first_name: string; last_name: string }) => `${c.first_name} ${c.last_name}`;
+
+// For <input type="datetime-local">, in the browser's time zone, without seconds.
+export function toLocalInput(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}

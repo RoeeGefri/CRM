@@ -9,14 +9,22 @@ export interface Notification {
   customer_id: number | null;
   event_id: number | null;
   run_id: number | null;
+  reminder_id: number | null;
   is_read: boolean;
   read_at: string | null;
   created_at: string;
 }
 
-// יצירת התראה. Called by automation action 7. If only the event is given, its customer is filled in.
+// יצירת התראה. Called by automation action 7 and by due reminders. If only the event is given, its customer is filled in.
 export async function createNotification(
-  input: { user_id: number; text: string; customer_id?: number | null; event_id?: number | null; run_id?: number | null },
+  input: {
+    user_id: number;
+    text: string;
+    customer_id?: number | null;
+    event_id?: number | null;
+    run_id?: number | null;
+    reminder_id?: number | null;
+  },
   db: Db = pool,
 ): Promise<Notification> {
   const user = await getUser(input.user_id, db);
@@ -31,9 +39,9 @@ export async function createNotification(
     customerId = ev.customer_id;
   }
   return (await one<Notification>(
-    `INSERT INTO crm_notification (user_id, text, customer_id, event_id, run_id)
-     VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-    [user.id, input.text.trim(), customerId, input.event_id ?? null, input.run_id ?? null],
+    `INSERT INTO crm_notification (user_id, text, customer_id, event_id, run_id, reminder_id)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+    [user.id, input.text.trim(), customerId, input.event_id ?? null, input.run_id ?? null, input.reminder_id ?? null],
     db,
   ))!;
 }
@@ -57,7 +65,7 @@ export async function unreadCount(userId: number): Promise<number> {
   return r!.n;
 }
 
-// פתיחת התראה: marks it read and returns where to go: the event, else the customer.
+// פתיחת התראה: marks it read and returns where to go: the event, else the customer, else the reminder.
 export async function openNotification(userId: number, id: number): Promise<{ link: string | null }> {
   const n = await one<Notification>('SELECT * FROM crm_notification WHERE id = $1', [id]);
   if (!n) throw notFound('התראה');
@@ -65,7 +73,9 @@ export async function openNotification(userId: number, id: number): Promise<{ li
   if (!n.is_read) {
     await pool.query('UPDATE crm_notification SET is_read = TRUE, read_at = now() WHERE id = $1', [id]);
   }
-  return { link: n.event_id ? `/events/${n.event_id}` : n.customer_id ? `/customers/${n.customer_id}` : null };
+  if (n.event_id) return { link: `/events/${n.event_id}` };
+  if (n.customer_id) return { link: `/customers/${n.customer_id}` };
+  return { link: n.reminder_id ? `/reminders/${n.reminder_id}` : null };
 }
 
 // סימון הכל כנקרא: returns how many were marked.

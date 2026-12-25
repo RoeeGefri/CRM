@@ -56,3 +56,8 @@ Questions that came up while building. Nothing here was decided in code: where a
 
 - **S1. Dev login was not really limited to localhost.** It only checked DEV_LOGIN, so a tunnel to the server would let anyone log in as any user. Fixed: dev login now also requires a loopback connection, a localhost Host header and no forwarding headers (tunnels add them). Nothing to decide; noted for the record.
 - **S2. Unsigned webhooks outside production.** Without META_APP_SECRET the webhook accepts unsigned requests (W5). Set META_APP_SECRET before opening any tunnel.
+
+## Stage 7: reminders
+
+- **R1. A deactivated user's reminders.** They keep waiting and make no notification; if the user becomes active again, the overdue ones fire then. OK?
+- **R2. Canceling a reminder that already fired.** An error: only a waiting reminder can be canceled. OK?

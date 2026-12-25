@@ -98,3 +98,19 @@ export interface UserOption {
   id: number;
   full_name: string;
 }
+
+export interface Reminder {
+  id: number;
+  customer_id: number | null;
+  event_id: number | null;
+  notes: string;
+  remind_at: string;
+  status: number; // 1 waiting, 2 fired, 3 canceled
+  customer_name: string | null;
+  flow_name: string | null;
+}
+export const REMINDER_STATUS: Record<number, { label: string; cls: string }> = {
+  1: { label: 'ממתינה', cls: 'orange' },
+  2: { label: 'קפצה', cls: 'green' },
+  3: { label: 'בוטלה', cls: 'gray' },
+};

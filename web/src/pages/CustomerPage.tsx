@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
 import CustomerForm from '../components/CustomerForm';
 import CustomerEvents from '../components/CustomerEvents';
+import ReminderList from '../components/ReminderList';
 import { ErrorBox, Modal, PageHead } from '../components/ui';
 import { customerName, fmtDate, fmtDateTime, fmtPhone } from '../format';
 import { CUSTOMER_FIELDS, GENDER_LABEL, type Customer } from '../types';
@@ -58,6 +59,9 @@ export default function CustomerPage() {
         </dl>
       </div>
       <CustomerEvents customer={c} />
+      <div className="section">
+        <ReminderList heading={<h3>התזכורות שלי</h3>} links={{ customer: { id: c.id, name: customerName(c) } }} />
+      </div>
       {editing && (
         <Modal title="עדכון לקוח" onClose={() => setEditing(false)}>
           <CustomerForm

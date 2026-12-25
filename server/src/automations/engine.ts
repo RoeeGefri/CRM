@@ -10,6 +10,7 @@ import { onHook, type HookEvent } from '../hooks.js';
 import { getCustomer, updateCustomer, type Customer } from '../customers/service.js';
 import { changeOwner, getEvent, moveEvent, openEvent, type EventRow } from '../events/service.js';
 import { createNotification } from '../notifications/service.js';
+import { fireDueReminders } from '../reminders/service.js';
 import { getUser } from '../users/service.js';
 import {
   ACTION,
@@ -621,17 +622,20 @@ export async function checkTimeTriggers(): Promise<number> {
 // One round of everything the loop below does on its timers. Called every minute from outside
 // (POST /api/worker/tick) where no long-running server exists (Vercel).
 export async function tick(deadline = Date.now() + 45_000) {
+  const reminders = await fireDueReminders();
   const timeTriggers = await checkTimeTriggers();
   const pending = await sweepPending();
   const steps = await runDue(deadline);
-  return { timeTriggers, pending, steps };
+  return { reminders, timeTriggers, pending, steps };
 }
 
 export function startWorker() {
   registerAutomationHooks();
   setInterval(() => kick(), 5_000);
   setInterval(() => checkTimeTriggers().catch((e) => console.error('time triggers', e)), 60_000);
+  setInterval(() => fireDueReminders().catch((e) => console.error('reminders', e)), 60_000);
   setInterval(() => sweepPending().catch((e) => console.error('pending steps', e)), 30_000);
+  fireDueReminders().catch((e) => console.error('reminders', e));
   kick();
 }
 

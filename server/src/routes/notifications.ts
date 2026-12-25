@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { markAllRead, myNotifications, openNotification, unreadCount } from '../notifications/service.js';
 import { parseId } from './util.js';
 
-// Notifications of the logged-in user only. They are created by automations (action 7), not from a screen.
+// Notifications of the logged-in user only. They are created by automations (action 7) and reminders, not from a screen.
 export const notificationsRouter = Router();
 
 notificationsRouter.get('/', async (req, res) => {

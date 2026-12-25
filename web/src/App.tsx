@@ -9,6 +9,7 @@ import Flows from './pages/Flows';
 import Events from './pages/Events';
 import Board from './pages/Board';
 import Notifications from './pages/Notifications';
+import Reminders from './pages/Reminders';
 import Automations from './pages/Automations';
 import AutomationEditor from './pages/AutomationEditor';
 import WhatsApp from './pages/WhatsApp';
@@ -34,6 +35,8 @@ export default function App() {
         <Route path="/board/:flowId" element={<Board />} />
         <Route path="/events" element={<Events />} />
         <Route path="/notifications" element={<Notifications />} />
+        <Route path="/reminders" element={<Reminders />} />
+        <Route path="/reminders/:id" element={<Reminders />} />
         <Route path="/whatsapp" element={<WhatsApp />} />
         {isAdmin && <Route path="/whatsapp/settings" element={<WhatsAppSettings />} />}
         <Route path="/events/:id" element={<EventPage />} />

@@ -177,3 +177,4 @@ code { background: #f0f2f5; padding: 1px 5px; border-radius: 4px; }
 .board-empty { text-align: center; color: var(--muted); font-size: 12px; padding: 18px 0; border: 1px dashed #cfd5dd; border-radius: 9px; }
 .board-page .actions select { width: auto; min-width: 170px; }
 .bubble .from-phone { font-weight: 600; }
+.picker { display: flex; flex-direction: column; gap: 6px; }

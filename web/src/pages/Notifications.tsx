@@ -14,7 +14,7 @@ interface Notification {
   created_at: string;
 }
 
-// ההתראות שלי. Clicking one opens it (marks read) and goes to the event, else the customer.
+// ההתראות שלי. Clicking one opens it (marks read) and goes to the event, else the customer, else the reminder.
 export default function Notifications() {
   const nav = useNavigate();
   const [rows, setRows] = useState<Notification[]>([]);

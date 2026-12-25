@@ -23,7 +23,7 @@ describe('worker tick (Vercel: replaces the server timers)', () => {
     expect((await request(app).post('/api/worker/tick').set('Authorization', 'Bearer wrong-value')).status).toBe(401);
     const res = await request(app).post('/api/worker/tick').set('Authorization', 'Bearer s3cret-value');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ timeTriggers: 0, pending: 0, steps: 0 });
+    expect(res.body).toEqual({ reminders: 0, timeTriggers: 0, pending: 0, steps: 0 });
   });
 });
 

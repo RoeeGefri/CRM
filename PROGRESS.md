@@ -72,3 +72,9 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 - Screens at `/admin/crm` (built into `admin/crm/`), API as one Vercel function (`api/crm.mjs`, `npm run build:site`).
 - Server timers replaced by `POST /api/worker/tick` (CRON_SECRET), called every minute by Supabase pg_cron (`supabase/crm-tick-cron.sql`). Background work after a response uses `waitUntil` on Vercel (`src/background.ts`).
 - Settings on Vercel carry a `CRM_` prefix. 69 server tests pass.
+
+## 2026-12-25: stages 7 to 9 (roee approved; built here first, copied to the site only after his OK)
+
+### Stage 7: reminders
+- Table `crm_reminder`, `crm_notification.reminder_id` (migration 010). Functions: add, update, cancel, my reminders, fire due reminders (every minute; on Vercel inside `POST /api/worker/tick`).
+- Screens: תזכורות (menu), "התזכורות שלי" on the customer page and the event page. A click on a plain reminder's notification opens the reminder.
