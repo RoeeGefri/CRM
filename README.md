@@ -59,3 +59,15 @@ The tests run against the `crm_test` database and wipe it on every run.
 - `server/migrations/` SQL migrations, one per stage. They run automatically when the server starts.
 - `server/src/` the API. One folder per entity group (users, customers, flows, events, ...): `service.ts` holds the functions from the spec's processes tab, routes call them.
 - `web/src/` the screens.
+
+## On the Digital Frame site (/admin/crm)
+
+Everything runs on the site's Vercel project and its Supabase, with no other server:
+
+- **Screens:** `npm run build:site` (from `crm-app/`) builds the web app into `../admin/crm/` and the API into `../api/crm.mjs` (one bundled serverless function). Commit both: Vercel has no build step.
+- **Routing (`vercel.json`):** `/admin/crm/api/<path>` goes to the function (`/api/crm?p=<path>`); every other `/admin/crm/...` path goes to `admin/crm/index.html`.
+- **Settings:** Vercel environment variables with a `CRM_` prefix (the function strips it): `CRM_DATABASE_URL` (Supabase session pooler, port 5432, role `crm_app`), `CRM_DB_SCHEMA=crm`, `CRM_AUTH_PROVIDER=supabase`, `CRM_SUPABASE_URL`, `CRM_SUPABASE_ANON_KEY`, `CRM_SESSION_SECRET`, `CRM_ENCRYPTION_KEY`, `CRM_CRON_SECRET`, `CRM_PG_POOL_MAX=3`, and for WhatsApp `CRM_META_APP_SECRET`.
+- **Timers:** a normal server runs automation timers itself. On Vercel, Supabase pg_cron calls `POST /admin/crm/api/worker/tick` every minute (`supabase/crm-tick-cron.sql`). Waits are therefore accurate to about a minute. Work right after a request (automation steps, the WhatsApp webhook) is kept alive with `waitUntil`.
+- **Tables:** `DATABASE_URL=<crm_app pooler string> DB_SCHEMA=crm npm run db:migrate` from `crm-app/`, once and after every new migration.
+- **Login:** Supabase Auth must allow the redirect URL `https://<site>/admin/crm/**`.
+- **WhatsApp:** the Meta webhook URL is `https://<site>/admin/crm/api/whatsapp/webhook`.

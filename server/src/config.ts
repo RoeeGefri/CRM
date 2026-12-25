@@ -22,6 +22,11 @@ export const config = {
   devLogin: env.DEV_LOGIN === 'true' && env.NODE_ENV !== 'production',
   // The automation worker runs in the server; tests drive it by hand.
   automationWorker: env.NODE_ENV !== 'test',
+  // Secret for POST /api/worker/tick (the once-a-minute call that replaces the server's timers on Vercel).
+  // Empty = the endpoint is off.
+  cronSecret: env.CRON_SECRET ?? '',
+  // Most connections each server instance keeps open (keep it small on Vercel + Supabase pooler).
+  pgPoolMax: Number(env.PG_POOL_MAX ?? 10),
   // Time zone for time-based triggers (a birthday starts at local midnight).
   timezone: env.TZ_NAME ?? 'Asia/Jerusalem',
   // WhatsApp (Meta Cloud API)

@@ -66,3 +66,9 @@ Stages are built one by one. Each stage has its own branch and is merged into `m
 ## 2026-12-21: Digital Frame installation (roee)
 - DB_SCHEMA=crm: all CRM tables in their own schema on Tal's Supabase; his tables are never changed. Fresh data there.
 - AUTH_PROVIDER=supabase: users = public.partners (read only), Google login through his Supabase Auth, crm_user.partner_id mirror (migration 009), all partners admins, users screen hidden.
+
+## 2026-12-22: runs on the Digital Frame site (Vercel + Supabase, no other server)
+
+- Screens at `/admin/crm` (built into `admin/crm/`), API as one Vercel function (`api/crm.mjs`, `npm run build:site`).
+- Server timers replaced by `POST /api/worker/tick` (CRON_SECRET), called every minute by Supabase pg_cron (`supabase/crm-tick-cron.sql`). Background work after a response uses `waitUntil` on Vercel (`src/background.ts`).
+- Settings on Vercel carry a `CRM_` prefix. 69 server tests pass.

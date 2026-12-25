@@ -1,6 +1,7 @@
 // The automation engine: starts runs when a trigger fires, and executes their steps.
 // Steps waiting to run are rows in crm_automation_run_step with status 1 (waiting) and scheduled_for.
 // A worker picks due steps from PostgreSQL (FOR NO KEY UPDATE SKIP LOCKED), so waits survive restarts.
+import { background } from '../background.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import nodemailer from 'nodemailer';
 import { one, query, pool, type Db } from '../db.js';
@@ -443,16 +444,17 @@ let kickPending = false;
 export function kick() {
   if (!autoRun || kickPending) return;
   kickPending = true;
-  setImmediate(() => {
+  background('automation worker', async () => {
     kickPending = false;
-    runDue().catch((e) => console.error('automation worker', e));
+    await runDue();
   });
 }
 
 let working = false;
 let again = false;
 // Executes every due step (including steps that become due while running). Returns how many ran.
-export async function runDue(): Promise<number> {
+// deadline (ms since epoch): stop starting new steps after it; the rest run on the next tick.
+export async function runDue(deadline = Infinity): Promise<number> {
   if (working) {
     again = true;
     return 0;
@@ -462,7 +464,7 @@ export async function runDue(): Promise<number> {
   try {
     do {
       again = false;
-      while (await processOne()) n++;
+      while (Date.now() < deadline && (await processOne())) n++;
     } while (again);
   } finally {
     working = false;
@@ -615,6 +617,15 @@ export async function checkTimeTriggers(): Promise<number> {
 }
 
 // ---- background loop for the server ----
+
+// One round of everything the loop below does on its timers. Called every minute from outside
+// (POST /api/worker/tick) where no long-running server exists (Vercel).
+export async function tick(deadline = Date.now() + 45_000) {
+  const timeTriggers = await checkTimeTriggers();
+  const pending = await sweepPending();
+  const steps = await runDue(deadline);
+  return { timeTriggers, pending, steps };
+}
 
 export function startWorker() {
   registerAutomationHooks();

@@ -15,6 +15,7 @@ import { automationsRouter } from './routes/automations.js';
 import { registerAutomationHooks } from './automations/engine.js';
 import { registerWhatsAppAutomations } from './whatsapp/automation.js';
 import { whatsappRouter, whatsappWebhookRouter } from './routes/whatsapp.js';
+import { workerRouter } from './routes/worker.js';
 
 export function createApp() {
   registerAutomationHooks();
@@ -26,6 +27,7 @@ export function createApp() {
 
   app.use('/api/auth', authRouter);
   app.use('/api/whatsapp/webhook', whatsappWebhookRouter);
+  app.use('/api/worker', workerRouter);
   // Everything below needs a logged-in, active user.
   app.use('/api', requireUser);
   app.use('/api/users', usersRouter);

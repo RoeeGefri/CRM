@@ -1,13 +1,17 @@
 {
   "name": "crm",
   "private": true,
-  "workspaces": ["server", "web"],
+  "workspaces": [
+    "server",
+    "web"
+  ],
   "scripts": {
     "dev": "concurrently -n server,web -c blue,green \"npm run dev -w server\" \"npm run dev -w web\"",
     "build": "npm run build -w server && npm run build -w web",
     "test": "npm test -w server",
     "db:migrate": "npm run migrate -w server",
-    "create-admin": "npm run create-admin -w server --"
+    "create-admin": "npm run create-admin -w server --",
+    "build:site": "npm run build -w web -- --base /admin/crm/ --outDir ../../admin/crm --emptyOutDir && npm run build:vercel -w server"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

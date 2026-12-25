@@ -1,5 +1,6 @@
 import { Router, type Request } from 'express';
 import { requireAdmin } from '../auth/session.js';
+import { background } from '../background.js';
 import { badRequest } from '../errors.js';
 import { validSignature } from '../whatsapp/meta.js';
 import {
@@ -32,7 +33,7 @@ whatsappWebhookRouter.post('/', (req: Request & { rawBody?: Buffer }, res) => {
   // answer Meta right away, process in the background
   res.sendStatus(200);
   const body = req.body;
-  setImmediate(() => processWebhook(body).catch((e) => console.error('whatsapp webhook', e)));
+  background('whatsapp webhook', () => processWebhook(body));
 });
 
 // Screens: every logged-in user, except the connection settings and template sync (admin).

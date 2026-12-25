@@ -6,7 +6,7 @@ pg.types.setTypeParser(1082, (v) => v);
 // BIGINT ids come back as numbers.
 pg.types.setTypeParser(20, (v) => Number(v));
 
-export const pool = new pg.Pool({ connectionString: config.databaseUrl });
+export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: config.pgPoolMax });
 
 // DB_SCHEMA: every connection works inside that schema (tables are created and read there).
 if (config.dbSchema) {

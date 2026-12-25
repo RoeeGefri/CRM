@@ -9,9 +9,11 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "migrate": "tsx --env-file-if-exists=../.env src/migrate-cli.ts",
     "create-admin": "tsx --env-file-if-exists=../.env src/create-admin-cli.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:vercel": "esbuild src/vercel.ts --bundle --platform=node --target=node20 --format=esm --outfile=../../api/crm.mjs --external:pg-native --legal-comments=none --banner:js=\"import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\""
   },
   "dependencies": {
+    "@vercel/functions": "^4.0.7",
     "cookie-parser": "^1.4.7",
     "express": "^5.3.0",
     "google-auth-library": "^11.4.1",
@@ -28,6 +30,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
+    "esbuild": "^0.28.2",
     "supertest": "^7.3.2",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
